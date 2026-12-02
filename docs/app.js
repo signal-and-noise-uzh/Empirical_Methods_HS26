@@ -94,14 +94,20 @@
       (onSeg[key] || (() => {}))();
     });
   });
-  function slider(id, cb, show) {
-    const s = document.getElementById(id), out = $(`output[for="${id}"]`);
-    const upd = () => {
-      out.textContent = show ? show(+s.value) : s.value;
-      s.style.setProperty("--pct", ((s.value - s.min) / (s.max - s.min)) * 100 + "%");
-    };
-    s.addEventListener("input", () => { upd(); cb(); });
-    upd();
+  // slider with an optional number box (id + "-num"); conv maps slider position <-> shown number
+  function slider(id, cb, conv) {
+    const s = document.getElementById(id), num = document.getElementById(id + "-num"), out = $(`output[for="${id}"]`);
+    const toN = conv ? conv.to : v => v, fromN = conv ? conv.from : n => n;
+    const paint = () => s.style.setProperty("--pct", ((s.value - s.min) / (s.max - s.min)) * 100 + "%");
+    const sync = () => { const n = toN(+s.value); if (num) num.value = n; else if (out) out.textContent = n; paint(); };
+    s.addEventListener("input", () => { sync(); cb(); });
+    if (num) num.addEventListener("change", () => {
+      let n = Math.round(+num.value);
+      if (!Number.isFinite(n) || num.value === "") n = toN(+s.value);
+      n = Math.min(+num.max, Math.max(+num.min, n));
+      num.value = n; s.value = fromN(n); paint(); cb();
+    });
+    sync();
     return s;
   }
   $$("[data-groups]").forEach(e => (e.textContent = D.groups[e.dataset.groups]));
@@ -119,10 +125,12 @@
       const m = Math.exp(Math.log(M_MIN) + (v / 100) * (Math.log(M_MAX) - Math.log(M_MIN)));
       return m < 100 ? Math.round(m) : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50;
     };
-    const qS = slider("a-q", render), mS = slider("a-draws", resample, roundsOf);
+    const posOf = n => Math.round((100 * (Math.log(n) - Math.log(M_MIN))) / (Math.log(M_MAX) - Math.log(M_MIN)));
+    const qS = slider("a-q", render), mS = slider("a-draws", resample, { to: roundsOf, from: posOf });
+    const mNum = document.getElementById("a-draws-num");
     let eps1 = [], eps3 = [];
     function resample() {
-      const M = roundsOf(+mS.value); eps1 = []; eps3 = [];
+      const M = +mNum.value || roundsOf(+mS.value); eps1 = []; eps3 = [];
       for (let i = 0; i < M; i++) { eps1.push(draw()); eps3.push((draw() + draw() + draw()) / 3); }
       render();
     }

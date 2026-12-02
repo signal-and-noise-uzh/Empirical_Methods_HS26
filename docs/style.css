@@ -276,3 +276,6 @@ code { font-family: var(--mono); font-size: .88em; background: rgba(0,0,0,.06); 
 }
 .stat.small .val { font-size: 21px; }
 .controls .link-btn { align-self: flex-start; margin-top: -8px; }
+.num-in { width: 84px; text-align: right; font: 600 16px var(--head); color: var(--green); border: 1px solid var(--rule); border-radius: 8px; padding: 5px 8px; min-height: 36px; background: #fff; }
+.num-in:focus { outline: 2px solid var(--green-2); outline-offset: 1px; border-color: var(--green); }
+.slider-top { align-items: center; gap: 12px; }
