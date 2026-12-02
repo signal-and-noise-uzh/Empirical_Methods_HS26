@@ -94,10 +94,10 @@
       (onSeg[key] || (() => {}))();
     });
   });
-  function slider(id, cb) {
+  function slider(id, cb, show) {
     const s = document.getElementById(id), out = $(`output[for="${id}"]`);
     const upd = () => {
-      out.textContent = s.value;
+      out.textContent = show ? show(+s.value) : s.value;
       s.style.setProperty("--pct", ((s.value - s.min) / (s.max - s.min)) * 100 + "%");
     };
     s.addEventListener("input", () => { upd(); cb(); });
@@ -113,10 +113,16 @@
     const noise = D.noise, total = noise.reduce((a, b) => a + b.n, 0);
     const cum = []; let c = 0; noise.forEach(z => { c += z.n / total; cum.push([c, z.e]); });
     const draw = () => { const u = Math.random(); return cum.find(z => u <= z[0])[1]; };
-    const qS = slider("a-q", render), mS = slider("a-draws", resample);
+    // number of simulated rounds on a log scale: 5 ... 3000
+    const M_MIN = 5, M_MAX = 3000;
+    const roundsOf = v => {
+      const m = Math.exp(Math.log(M_MIN) + (v / 100) * (Math.log(M_MAX) - Math.log(M_MIN)));
+      return m < 100 ? Math.round(m) : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50;
+    };
+    const qS = slider("a-q", render), mS = slider("a-draws", resample, roundsOf);
     let eps1 = [], eps3 = [];
     function resample() {
-      const M = +mS.value; eps1 = []; eps3 = [];
+      const M = roundsOf(+mS.value); eps1 = []; eps3 = [];
       for (let i = 0; i < M; i++) { eps1.push(draw()); eps3.push((draw() + draw() + draw()) / 3); }
       render();
     }
