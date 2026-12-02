@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>One Boss or Three? | Signal &amp; Noise</title>
   <meta name="description" content="An interactive replication of Ockenfels, Sliwka and Werner (2025): do more information and more raters make performance evaluations better?">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300463c'/%3E%3Cpath d='M3 25C9 25 10.5 15 16 15S23 25 29 25Z' fill='%23e6f5c8' fill-opacity='.35'/%3E%3Cpath d='M9 25C12.6 25 13.2 8 16 8S19.4 25 23 25Z' fill='%23e6f5c8'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <link rel="stylesheet" href="style.css">
@@ -19,7 +19,7 @@
 <header class="hero" id="top">
  <div class="wrap">
   <nav class="bar">
-    <a class="brand" href="#top"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 20c4 0 5-12 11-12s7 12 11 12"/><path d="M14 4v20"/></svg>Signal &amp; Noise</a>
+    <a class="brand" href="#top"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e6f5c8"/><path d="M3 25C9 25 10.5 15 16 15S23 25 29 25Z" fill="#00463c" fill-opacity=".28"/><path d="M9 25C12.6 25 13.2 8 16 8S19.4 25 23 25Z" fill="#00463c"/></svg>Signal &amp; Noise</a>
     <div class="links">
       <a href="#summary">Summary</a><a href="#experiment">Experiment</a><a href="#noise">Noise</a><a href="#data">Data</a><a href="#results">Results</a><a href="#effects">Effects</a><a href="#questions">Exam questions</a>
     </div>
@@ -171,7 +171,7 @@
     <div class="wrap">
       <h2 class="sec-title">Supervisors follow the signal more closely when they see three hints</h2>
       <p class="sec-lead">Every circle is a rating from the experiment (730 in total). A steeper line means that the ratings follow the signals more closely.
-        Compare it with the line a perfectly rational supervisor would draw.</p>
+        Compare it with the line a perfectly rational supervisor would draw. <em>Resample groups</em> draws the same number of supervisor groups at random, with replacement, as if the experiment had been run again with other people.</p>
 
       <div class="widget">
         <div class="controls">
@@ -194,6 +194,11 @@
             <button data-range="1,5">Rounds 1–5</button>
             <button data-range="6,10">Rounds 6–10</button>
           </div>
+          <div class="btn-row">
+            <button class="btn" id="b-boot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Resample groups</button>
+            <button class="btn ghost" id="b-orig">Original</button>
+          </div>
+          <p class="status" id="b-status"></p>
           <label class="check"><input type="checkbox" id="b-fit" checked> Fitted line (data)</label>
           <label class="check"><input type="checkbox" id="b-bench" checked> Rational benchmark</label>
           <label class="check"><input type="checkbox" id="b-diag"> Rating = signal</label>
@@ -229,6 +234,13 @@
             <button role="tab" data-v="late">6–10</button>
           </div>
           <label class="check"><input type="checkbox" id="c-bench" checked> Show rational benchmark</label>
+          <p class="ctl-label">Sampling variation</p>
+          <div class="btn-row">
+            <button class="btn" id="c-boot1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Resample</button>
+            <button class="btn ghost" id="c-boot100">+100</button>
+          </div>
+          <p class="status" id="c-status"></p>
+          <button class="link-btn" id="c-clear">Clear resamples</button>
           <p class="read" id="c-read"></p>
         </div>
         <figure class="fig">
@@ -276,6 +288,11 @@
             <label class="check"><input type="checkbox" data-t="3" checked><span class="swatch" style="background:var(--s3)"></span>3Su3Si</label>
           </div>
           <label class="check"><input type="checkbox" id="d-ci" checked> Confidence intervals</label>
+          <div class="btn-row">
+            <button class="btn" id="d-boot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Resample groups</button>
+            <button class="btn ghost" id="d-orig">Original</button>
+          </div>
+          <p class="status" id="d-status"></p>
         </div>
         <figure class="fig">
           <figcaption><strong id="d-title"></strong><span id="d-sub"></span></figcaption>
@@ -306,23 +323,41 @@
   <section id="questions" class="band tint">
     <div class="wrap narrow">
       <h2 class="sec-title">Test yourself: three exam-style questions</h2>
-      <p class="sec-lead">They get harder from question to question. Think first, then open the model answer.</p>
+      <p class="sec-lead">They get harder from question to question. Click an answer to get instant feedback, then open the full model answer.</p>
+      <div class="quiz-bar"><span id="quiz-score"></span><button class="link-btn" id="quiz-reset">Start again</button></div>
 
       <article class="q">
         <p class="q-meta">Question 1 · Interpretation · warm-up</p>
         <h3>Reading the coefficients</h3>
         <p>In column (1) of the table, the coefficient on the signal is 0.469 (random effects, all rounds).</p>
-        <ol type="a">
-          <li>Interpret this number in words.</li>
-          <li>A friend says: “The slope is far below 1, so supervisors ignore half of the information.” Do you agree? Use the rational benchmark to explain.</li>
-          <li>In column (4), the interaction signal × 1Su3Si is 0.241. What is the implied signal slope in the 1Su3Si treatment, and what does the interaction measure?</li>
-        </ol>
+        <div class="item" data-correct="b" data-explain="The model is linear in levels: the coefficient is the change in the rating (in points) per one-point change in the signal, holding the group effect fixed. It is not a share of correct ratings, not an R², and not an elasticity.">
+          <p class="item-q"><b>a)</b> What does the coefficient 0.469 mean?</p>
+          <div class="opts">
+            <button data-k="a">47% of the ratings are correct.</button>
+            <button data-k="b">A signal that is one point higher goes with a rating that is about 0.47 points higher, on average.</button>
+            <button data-k="c">The signal explains 46.9% of the variation in ratings.</button>
+            <button data-k="d">A 1% higher signal raises the rating by 0.469%.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="f" data-explain="A single signal is noisy, so a rational supervisor shrinks it toward the average output. With the noise in this experiment the rational slope is about 0.53, and the estimate is only slightly below that. A slope of 1 would copy all the noise into the rating.">
+          <p class="item-q"><b>b)</b> True or false: because 0.469 is far below 1, supervisors ignore about half of the useful information.</p>
+          <div class="opts tf"><button data-k="t">True</button><button data-k="f">False</button></div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="c" data-explain="Baseline slope (1Su1Si) plus the interaction: 0.471 + 0.241 = 0.712, very close to the separate estimate of 0.708 in column (2). The interaction is the extra reaction to the signal in 1Su3Si compared with 1Su1Si.">
+          <p class="item-q"><b>c)</b> In column (4), signal = 0.471 and signal × 1Su3Si = 0.241. What is the implied signal slope in 1Su3Si?</p>
+          <div class="opts opts-row">
+            <button data-k="a">0.241</button><button data-k="b">0.471</button><button data-k="c">0.712</button><button data-k="d">0.230</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
         <details>
-          <summary>Show model answer</summary>
+          <summary>Show full model answer</summary>
           <div class="answer">
             <p><strong>a)</strong> Holding the group effect fixed, a signal that is one point higher is associated with a rating that is on average about 0.47 points higher in the one-boss-one-hint system.</p>
-            <p><strong>b)</strong> No. Because a single signal is noisy, a rational supervisor should <em>not</em> follow it one-to-one, but shrink it toward the average output. With the noise in this experiment the rational slope is about \(w_1 = \sigma_q^2/(\sigma_q^2+9) \approx 0.53\). The estimate of 0.47 is only slightly below this benchmark. A slope of 1 would actually be worse, because the rating would copy all the noise.</p>
-            <p><strong>c)</strong> \(0.471 + 0.241 = 0.712\). The interaction measures how much more strongly ratings react to the signal in 1Su3Si than in the baseline 1Su1Si. Since the average of three signals is more precise, the rational slope rises to about 0.77, so a positive interaction is exactly what theory predicts.</p>
+            <p><strong>b)</strong> False. A rational supervisor should not follow a noisy signal one-to-one but shrink it toward the average output. The rational slope is \(w_1 = \sigma_q^2/(\sigma_q^2+9) \approx 0.53\), so 0.47 is only slightly below the benchmark.</p>
+            <p><strong>c)</strong> \(0.471 + 0.241 = 0.712\). Because the average of three signals is more precise, the rational slope rises to about 0.77, so a positive interaction is what theory predicts.</p>
           </div>
         </details>
       </article>
@@ -331,17 +366,37 @@
         <p class="q-meta">Question 2 · Panel data · intermediate</p>
         <h3>Random effects or fixed effects?</h3>
         <p>The authors use random effects (RE). In our extension we also estimate fixed effects (FE) and run a Hausman test.</p>
-        <ol type="a">
-          <li>Which assumption does RE need that FE does not? Give one concrete example of a group effect \(u_i\) in this experiment.</li>
-          <li>Why is this assumption more plausible here than in a typical observational data set?</li>
-          <li>For column (4), the Hausman test gives p = 0.276. What do you conclude? Why can FE not estimate the coefficients on the treatment dummies 1Su3Si and 3Su3Si?</li>
-        </ol>
+        <div class="item" data-correct="a" data-explain="RE treats the group effect as part of the error term, so it must be uncorrelated with the regressors. FE removes the group effect by demeaning and allows any correlation. Example: a group that rates leniently in every round.">
+          <p class="item-q"><b>a)</b> Which assumption does RE need that FE does not?</p>
+          <div class="opts">
+            <button data-k="a">The group effect is uncorrelated with the signal.</button>
+            <button data-k="b">The errors are homoskedastic.</button>
+            <button data-k="c">Every group is observed in all ten rounds.</button>
+            <button data-k="d">The signal is normally distributed.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="f" data-explain="Not rejecting is not proof. It only means that the RE and FE slopes are not significantly different. With 73 groups the test has limited power.">
+          <p class="item-q"><b>b)</b> True or false: the Hausman p-value of 0.276 in column (4) proves that the RE assumption holds.</p>
+          <div class="opts tf"><button data-k="t">True</button><button data-k="f">False</button></div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="a" data-explain="Each group stays in one treatment for all ten rounds. The within transformation subtracts the group mean and so wipes out everything that does not change over time. Only the interactions with the time-varying signal remain identified.">
+          <p class="item-q"><b>c)</b> Why can FE not estimate the coefficients on the treatment dummies 1Su3Si and 3Su3Si?</p>
+          <div class="opts">
+            <button data-k="a">They are constant within each group, so demeaning removes them together with the group effect.</button>
+            <button data-k="b">They are perfectly correlated with the signal.</button>
+            <button data-k="c">There are too few observations per treatment.</button>
+            <button data-k="d">FE only works with continuous regressors.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
         <details>
-          <summary>Show model answer</summary>
+          <summary>Show full model answer</summary>
           <div class="answer">
-            <p><strong>a)</strong> RE assumes that the group effect is uncorrelated with the regressors, \(\operatorname{Cov}(\text{signal}_{it},u_i)=0\). FE allows any correlation. Example: some groups are generally lenient and give higher ratings for any given signal.</p>
-            <p><strong>b)</strong> The signal is true output plus noise that the computer draws at random, and groups are randomly assigned to treatments. Leniency could only be correlated with the signal through the employee’s effort (for example if employees work harder for lenient bosses), which is a much weaker link than in field data.</p>
-            <p><strong>c)</strong> We cannot reject that RE and FE give the same slopes, so there is no evidence against the RE assumption, and RE is preferred because it is more efficient. This does not prove the assumption holds, especially with only 73 groups. The treatment dummies do not change within a group over time, so FE removes them together with \(u_i\); only the interactions with the time-varying signal are identified.</p>
+            <p><strong>a)</strong> RE assumes \(\operatorname{Cov}(\text{signal}_{it},u_i)=0\). This is more plausible here than in field data because the computer draws the noise at random and groups are randomly assigned; leniency could only be linked to the signal through the employee’s effort.</p>
+            <p><strong>b)</strong> False. We cannot reject that RE and FE give the same slopes, so RE is preferred because it is more efficient, but the assumption is not proven.</p>
+            <p><strong>c)</strong> The dummies are time-invariant within a group and are absorbed by the fixed effects together with \(u_i\).</p>
           </div>
         </details>
       </article>
@@ -349,18 +404,38 @@
       <article class="q">
         <p class="q-meta">Question 3 · Threats to identification · advanced</p>
         <h3>When the rating sets the pay</h3>
-        <p>Use the table above with rounds 6–10. Now the Hausman test rejects random effects for 3Su3Si (p = 0.007) and for column (4) (p = 0.043).</p>
-        <ol type="a">
-          <li>Suppose employees reciprocate: they work harder for a supervisor group that is known to rate generously. Use the omitted variable bias formula to sign the bias in the RE estimate of \(\beta\). Is this consistent with the RE and FE estimates for 3Su3Si in rounds 6–10?</li>
-          <li>Give two reasons why the Hausman test might reject in rounds 6–10 even though it does not reject over all rounds.</li>
-          <li>How would you test the paper’s main claim (“information, not the number of raters, improves ratings”) more convincingly with the same data? Name a test and a robustness check.</li>
-        </ol>
+        <p>Choose rounds 6–10 in the table above. Now the Hausman test rejects random effects for 3Su3Si (p = 0.007) and for column (4) (p = 0.043).</p>
+        <div class="item" data-correct="a" data-explain="Omitted variable bias: E(b) = β + γ·δ. Leniency raises ratings (γ > 0). If employees work harder for lenient groups, signals are higher where leniency is high (δ > 0). So γ·δ > 0 and the RE slope is biased upwards; FE removes this bias.">
+          <p class="item-q"><b>a)</b> Suppose employees work harder for a supervisor group that is known to rate generously. What is the sign of the bias in the RE slope?</p>
+          <div class="opts">
+            <button data-k="a">Positive: RE overstates how strongly ratings follow the signal.</button>
+            <button data-k="b">Negative: RE understates it.</button>
+            <button data-k="c">Zero, because the noise in the signal is random.</button>
+            <button data-k="d">It cannot be signed.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="t" data-explain="An RE slope above the FE slope is what a positive bias in RE would produce. The numbers are consistent with the story, but they do not prove it.">
+          <p class="item-q"><b>b)</b> True or false: the estimates for 3Su3Si in rounds 6–10 (RE 0.680, FE 0.568) fit this story.</p>
+          <div class="opts tf"><button data-k="t">True</button><button data-k="f">False</button></div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="d" data-explain="The noise distribution is the same in every round. The other three are real reasons: only in rounds 6–10 do employees have an incentive to react to the rating; with three samples and four columns we run many tests; and 27 clusters are few for a cluster-robust test.">
+          <p class="item-q"><b>c)</b> Which of these is <em>not</em> a plausible reason why the Hausman test rejects only in rounds 6–10?</p>
+          <div class="opts">
+            <button data-k="a">Only then does the rating set pay, so employees have a reason to react to their group’s rating style.</button>
+            <button data-k="b">Each subsample has half the data and we run many tests, so a few rejections can happen by chance.</button>
+            <button data-k="c">With only 27 groups, the cluster-robust test is not very reliable.</button>
+            <button data-k="d">The computer draws larger noise in rounds 6–10.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
         <details>
-          <summary>Show model answer</summary>
+          <summary>Show full model answer</summary>
           <div class="answer">
-            <p><strong>a)</strong> Treat leniency \(u_i\) as the omitted variable: \(E(\hat\beta)=\beta+\gamma\,\hat\delta\), where \(\gamma>0\) (lenient groups give higher ratings) and \(\hat\delta\) is the slope from regressing leniency on the signal. If employees work harder for lenient groups, output and therefore signals are higher where leniency is high, so \(\hat\delta>0\). The bias \(\gamma\hat\delta\) is positive: RE overstates how strongly ratings follow the signal. FE removes this bias because leniency is constant within a group. This fits the pattern in rounds 6–10: for 3Su3Si the RE slope (0.680) is clearly above the FE slope (0.568).</p>
-            <p><strong>b)</strong> (1) Only in rounds 6–10 does the rating affect pay, so employees have a reason to react to their group’s rating style, which can create exactly the correlation in (a). (2) Each subsample has only half of the observations and we run many tests (3 samples × 4 columns), so one or two rejections at the 5% level can happen by chance; the test with 27 clusters is also not very reliable.</p>
-            <p><strong>c)</strong> Test \(H_0\): signal × 1Su3Si = signal × 3Su3Si with a Wald test (over all rounds p = 0.457, so we cannot reject that the two systems are equally good). As robustness checks, use a wild cluster bootstrap for the p-values, because there are few groups, and compare RE with FE (or add supervisor characteristics) to see whether the treatment differences change.</p>
+            <p><strong>a)</strong> Treat leniency \(u_i\) as the omitted variable: \(E(\hat\beta)=\beta+\gamma\,\hat\delta\) with \(\gamma>0\) and, under the story, \(\hat\delta>0\). The bias is positive; FE removes it because leniency is constant within a group.</p>
+            <p><strong>b)</strong> True: for 3Su3Si the RE slope (0.680) is clearly above the FE slope (0.568).</p>
+            <p><strong>c)</strong> The noise is drawn the same way in all rounds. To test the paper’s main claim more convincingly, use the Wald test of equal interactions (over all rounds p = 0.457) and a wild cluster bootstrap for the p-values, because there are few groups.</p>
           </div>
         </details>
       </article>
@@ -372,7 +447,7 @@
 <footer class="foot" id="sources">
   <div class="wrap foot-grid">
     <div>
-      <p class="foot-brand">Signal &amp; Noise</p>
+      <p class="foot-brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e6f5c8"/><path d="M3 25C9 25 10.5 15 16 15S23 25 29 25Z" fill="#00463c" fill-opacity=".28"/><path d="M9 25C12.6 25 13.2 8 16 8S19.4 25 23 25Z" fill="#00463c"/></svg>Signal &amp; Noise</p>
       <p>A student project for the course Empirical Methods (Prof. Gregory S. Crawford), University of Zurich, Fall 2026.
         All numbers are computed from the original data by <code>PS4/code/build_website_data.R</code>.</p>
     </div>

@@ -177,10 +177,45 @@
   })();
 
   // =========================================================================
-  // Widget B: ratings versus signals (original data)
+  // Resampling helpers (bootstrap over supervisor groups, within treatment)
+  // =========================================================================
+  const byGroup = (rows) => { const m = new Map(); rows.forEach(r => { if (!m.has(r.g)) m.set(r.g, []); m.get(r.g).push(r); }); return m; };
+  const PTS_G = byGroup(D.points), AG_G = byGroup(D.agents);
+  const GROUPS_T = { 1: [], 2: [], 3: [] };
+  PTS_G.forEach((rows, g) => GROUPS_T[rows[0].t].push(g));
+  function drawGroups() {           // same number of groups per treatment, drawn with replacement
+    const picks = [];
+    [1, 2, 3].forEach(t => { const gs = GROUPS_T[t]; gs.forEach((_, k) => picks.push({ g: gs[Math.floor(Math.random() * gs.length)], id: `${t}-${k}` })); });
+    return picks;
+  }
+  const expand = (picks, index) => picks.flatMap(p => (index.get(p.g) || []).map(r => Object.assign({}, r, { g: p.id })));
+
+  // random- and fixed-effects slope for y on one regressor (balanced panel), as in plm (Swamy-Arora)
+  function panelSlopes(rows) {
+    const G = byGroup(rows), groups = [...G.values()], N = groups.length, NT = rows.length, T = NT / N;
+    const gm = groups.map(a => ({ x: a.reduce((s, r) => s + r.s, 0) / a.length, y: a.reduce((s, r) => s + r.y, 0) / a.length, rows: a }));
+    let sxy = 0, sxx = 0;
+    gm.forEach(m => m.rows.forEach(r => { sxy += (r.s - m.x) * (r.y - m.y); sxx += (r.s - m.x) ** 2; }));
+    const fe = sxy / sxx;
+    let ssrW = 0; gm.forEach(m => m.rows.forEach(r => { ssrW += ((r.y - m.y) - fe * (r.s - m.x)) ** 2; }));
+    const s2e = ssrW / (NT - N - 1);
+    const mx = gm.reduce((s, m) => s + m.x, 0) / N, my = gm.reduce((s, m) => s + m.y, 0) / N;
+    let bxy = 0, bxx = 0; gm.forEach(m => { bxy += (m.x - mx) * (m.y - my); bxx += (m.x - mx) ** 2; });
+    const bB = bxy / bxx, aB = my - bB * mx;
+    let ssrB = 0; gm.forEach(m => { ssrB += (m.y - aB - bB * m.x) ** 2; });
+    const s21 = T * ssrB / (N - 2), th = s21 > s2e ? 1 - Math.sqrt(s2e / s21) : 0, k = 1 - th;
+    let a11 = 0, a12 = 0, a22 = 0, c1 = 0, c2 = 0;
+    gm.forEach(m => m.rows.forEach(r => { const xs = r.s - th * m.x, ys = r.y - th * m.y; a11 += k * k; a12 += k * xs; a22 += xs * xs; c1 += k * ys; c2 += xs * ys; }));
+    return { re: (a11 * c2 - a12 * c1) / (a11 * a22 - a12 * a12), fe };
+  }
+  const sdOf = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
+  const resampleIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
+
+  // =========================================================================
+  // Widget B: ratings versus signals (original data or a resample)
   // =========================================================================
   const Bw = (function () {
-    const pts = D.points;
+    let sample = null, nDraws = 0;
     const fromS = slider("b-from", () => { if (+fromS.value > +toS.value) { toS.value = fromS.value; toS.dispatchEvent(new Event("input")); } render(); });
     const toS = slider("b-to", () => { if (+toS.value < +fromS.value) { fromS.value = toS.value; fromS.dispatchEvent(new Event("input")); } render(); });
     $$(".quick button").forEach(b => b.addEventListener("click", () => {
@@ -189,6 +224,8 @@
       [fromS, toS].forEach(s => s.dispatchEvent(new Event("input")));
     }));
     ["b-fit", "b-bench", "b-diag"].forEach(id => $("#" + id).addEventListener("change", render));
+    $("#b-boot").addEventListener("click", () => { sample = expand(drawGroups(), PTS_G); nDraws++; render(); });
+    $("#b-orig").addEventListener("click", () => { sample = null; render(); });
     onSeg.bTreat = render;
 
     function ols(d) {
@@ -204,53 +241,54 @@
     function render() {
       const a = +fromS.value, c = +toS.value, sel = state.bTreat;
       const treats = sel === "all" ? [1, 2, 3] : [+sel];
-      const d = pts.filter(p => p.r >= a && p.r <= c && treats.includes(p.t));
+      const pick = rows => rows.filter(p => p.r >= a && p.r <= c && treats.includes(p.t));
+      const d = pick(sample || D.points), d0 = pick(D.points);
       const rounds = a === c ? `round ${a}` : `rounds ${a}–${c}`;
-      $("#b-title").textContent = sel === "all" ? `All three systems, ${rounds}` : `${NAME[sel]}: ${LONG[sel]}, ${rounds}`;
+      $("#b-title").textContent = (sel === "all" ? `All three systems, ${rounds}` : `${NAME[sel]}: ${LONG[sel]}, ${rounds}`) + (sample ? " (resampled)" : "");
+      $("#b-status").innerHTML = sample ? `<b>Resample ${nDraws}:</b> 22 / 24 / 27 groups drawn with replacement.` : "Showing the original data.";
 
       const f = frame($("#b-chart"), { x: [-4, 25], y: [0, 31], xTitle: "Signal (average of the signals the supervisor saw)", yTitle: "Rating", xTicks: [0, 5, 10, 15, 20], yTicks: [0, 5, 10, 15, 20, 25, 30], label: "Scatter plot of ratings against signals" });
-      // bubbles: one per (treatment, signal, rating)
       const agg = new Map();
       d.forEach(p => { const k = `${p.t}|${p.s}|${p.y}`; agg.set(k, (agg.get(k) || 0) + 1); });
-      const order = [...agg.entries()].sort((u, v) => v[1] - u[1]);
-      order.forEach(([k, cnt]) => {
+      [...agg.entries()].sort((u, v) => v[1] - u[1]).forEach(([k, cnt]) => {
         const [t, s, y] = k.split("|").map(Number);
-        const r = 4 + 2.4 * Math.sqrt(cnt - 1);
-        const ci = el("circle", { cx: f.x(s), cy: f.y(y), r, fill: COL[t], "fill-opacity": sel === "all" ? 0.5 : 0.65, stroke: "#fff", "stroke-width": 1 }, f.plot);
+        const ci = el("circle", { cx: f.x(s), cy: f.y(y), r: 4 + 2.4 * Math.sqrt(cnt - 1), fill: COL[t], "fill-opacity": sel === "all" ? 0.5 : 0.65, stroke: "#fff", "stroke-width": 1 }, f.plot);
         ci.addEventListener("mousemove", e => showTip(`<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i><b>${NAME[t]}</b></div>Signal ${fmt(s, 2)} → rating ${y}<br>${cnt} rating${cnt > 1 ? "s" : ""} here`, e));
         ci.addEventListener("mouseleave", hideTip);
       });
-      const line = (a0, b0, color, dash, width = 2.5) =>
-        el("line", { x1: f.x(-4), y1: f.y(a0 + b0 * -4), x2: f.x(25), y2: f.y(a0 + b0 * 25), stroke: color, "stroke-width": width, "stroke-dasharray": dash, "stroke-linecap": "round" }, f.plot);
+      const line = (a0, b0, color, dash, width = 2.5, op = 1) =>
+        el("line", { x1: f.x(-4), y1: f.y(a0 + b0 * -4), x2: f.x(25), y2: f.y(a0 + b0 * 25), stroke: color, "stroke-width": width, "stroke-dasharray": dash, "stroke-linecap": "round", "stroke-opacity": op }, f.plot);
       if ($("#b-diag").checked) line(0, 1, "#c4c8d0", "2 4", 1.5);
-      const fits = {};
-      treats.forEach(t => { const dd = d.filter(p => p.t === t); if (dd.length > 5) fits[t] = ols(dd); });
-      if ($("#b-bench").checked) {
-        const ns = sel === "all" ? [1, 3] : [BENCH_N[sel]];
-        ns.forEach(n => { const bb = bench(n); line(bb.const, bb.slope, BENCH, "7 5", 2); });
+      const fits = {}, fits0 = {};
+      treats.forEach(t => {
+        const dd = d.filter(p => p.t === t), d0t = d0.filter(p => p.t === t);
+        if (dd.length > 5) fits[t] = ols(dd);
+        if (d0t.length > 5) fits0[t] = ols(d0t);
+      });
+      if ($("#b-bench").checked) (sel === "all" ? [1, 3] : [BENCH_N[sel]]).forEach(n => { const bb = bench(n); line(bb.const, bb.slope, BENCH, "7 5", 2); });
+      if ($("#b-fit").checked) {
+        if (sample) treats.forEach(t => { if (fits0[t]) line(fits0[t].a, fits0[t].b, sel === "all" ? COL[t] : INK, "1 5", 2, 0.55); });
+        treats.forEach(t => { if (fits[t]) line(fits[t].a, fits[t].b, sel === "all" ? COL[t] : INK, null, 2.5); });
       }
-      if ($("#b-fit").checked) treats.forEach(t => { if (fits[t]) line(fits[t].a, fits[t].b, sel === "all" ? COL[t] : INK, null, 2.5); });
 
-      // stats
       let html = "";
       if (sel === "all") {
-        treats.forEach(t => {
-          const bb = bench(BENCH_N[t]).slope;
-          html += stat("grey", `${sw(t)}${NAME[t]}: fitted slope`, fits[t] ? fmt(fits[t].b) : "–", `rational benchmark ${fmt(bb)} · ${fits[t] ? fits[t].n : 0} ratings`);
-        });
+        treats.forEach(t => html += stat("", `${sw(t)}${NAME[t]}: fitted slope`, fits[t] ? fmt(fits[t].b) : "–",
+          `rational benchmark ${fmt(bench(BENCH_N[t]).slope)}${sample && fits0[t] ? ` · original ${fmt(fits0[t].b)}` : ""}`));
       } else {
-        const t = +sel, fit = fits[t], bb = bench(BENCH_N[t]).slope, dd = d;
-        html += stat("", "Fitted slope in the data", fit ? fmt(fit.b) : "–", "points of rating per point of signal");
-        html += stat("", "Rational benchmark slope", fmt(bb), BENCH_N[t] === 1 ? "one signal" : "average of three signals");
-        html += stat("", "Correlation of the rating with true output", dd.length > 5 ? fmt(corr(dd), 2) : "–", "higher = more accurate ratings");
-        html += stat("grey", "Ratings in this sample", dd.length, `${new Set(dd.map(p => p.r)).size} round(s)`);
+        const t = +sel, fit = fits[t];
+        html += stat("", "Fitted slope in the data", fit ? fmt(fit.b) : "–", sample && fits0[t] ? `original data: ${fmt(fits0[t].b)}` : "points of rating per point of signal");
+        html += stat("", "Rational benchmark slope", fmt(bench(BENCH_N[t]).slope), BENCH_N[t] === 1 ? "one signal" : "average of three signals");
+        html += stat("", "Correlation of the rating with true output", d.length > 5 ? fmt(corr(d), 2) : "–", "higher = more accurate ratings");
+        html += stat("", "Ratings in this sample", d.length, `${new Set(d.map(p => p.r)).size} round(s)`);
       }
       $("#b-stats").innerHTML = html;
 
       let lg = sel === "all"
         ? treats.map(t => `<span><i class="lg-dot" style="background:${COL[t]}"></i>${NAME[t]}</span>`).join("")
         : `<span><i class="lg-dot" style="background:${COL[sel]}"></i>Ratings (${NAME[sel]})</span>`;
-      if ($("#b-fit").checked) lg += sel === "all" ? `<span><i class="lg-line" style="border-color:${INK}"></i>Fitted lines (in series colour)</span>` : `<span><i class="lg-line" style="border-color:${INK}"></i>Fitted line</span>`;
+      if ($("#b-fit").checked) lg += `<span><i class="lg-line" style="border-color:${INK}"></i>Fitted line${sel === "all" ? "s (series colour)" : ""}</span>`;
+      if ($("#b-fit").checked && sample) lg += `<span><i class="lg-dash" style="border-color:${INK};border-top-style:dotted;opacity:.6"></i>Fit on original data</span>`;
       if ($("#b-bench").checked) lg += `<span><i class="lg-dash" style="border-color:${BENCH}"></i>Rational benchmark${sel === "all" ? " (flatter: one signal, steeper: three)" : ""}</span>`;
       if ($("#b-diag").checked) lg += `<span><i class="lg-dash" style="border-color:#c4c8d0"></i>Rating = signal</span>`;
       $("#b-legend").innerHTML = lg;
@@ -260,9 +298,24 @@
   })();
 
   // =========================================================================
-  // Widget C: regression table, RE vs FE, by sample
+  // Widget C: regression table, RE vs FE, by sample, with resampled slopes
   // =========================================================================
   const C = (function () {
+    const draws = {};            // key "model|sample" -> [{1: slope, 2: slope, 3: slope}]
+    const ROUNDS = { all: [1, 10], early: [1, 5], late: [6, 10] };
+    const key = () => `${state.cModel}|${state.cSample}`;
+    function addDraws(n) {
+      const [a, c] = ROUNDS[state.cSample], list = draws[key()] || (draws[key()] = []);
+      for (let i = 0; i < n; i++) {
+        const rows = expand(drawGroups(), PTS_G).filter(p => p.r >= a && p.r <= c), out = {};
+        [1, 2, 3].forEach(t => { out[t] = panelSlopes(rows.filter(p => p.t === t))[state.cModel]; });
+        list.push(out);
+      }
+      render();
+    }
+    $("#c-boot1").addEventListener("click", () => addDraws(1));
+    $("#c-boot100").addEventListener("click", () => addDraws(100));
+    $("#c-clear").addEventListener("click", () => { delete draws[key()]; render(); });
     onSeg.cModel = render; onSeg.cSample = render;
     $("#c-bench").addEventListener("change", render);
     const ROWS = [
@@ -274,17 +327,17 @@
 
     function render() {
       const R = D.regs[state.cSample], mod = state.cModel, other = mod === "re" ? "fe" : "re";
-      const MODEL = mod === "re" ? "Random effects" : "Fixed effects";
-      $("#c-table-title").textContent = `${MODEL}, ${SAMPLE[state.cSample]}`;
+      const MODEL = mod === "re" ? "Random effects" : "Fixed effects", list = draws[key()] || [];
+      $("#c-table-title").textContent = `${MODEL}, ${SAMPLE[state.cSample]} (original data)`;
+      $("#c-status").innerHTML = list.length ? `<b>${list.length} resample${list.length > 1 ? "s" : ""}</b> shown as small dots.` : "Each resample re-estimates the slopes on 73 groups drawn with replacement.";
 
-      // table
       let h = "<thead><tr><th>Variable</th>" + COLS.map(c => `<th>${c[1]}</th>`).join("") + "</tr></thead><tbody>";
       ROWS.forEach(([v, lab]) => {
         h += `<tr${v === "used_signal" ? ' class="hl"' : ""}><td>${lab}</td>` + COLS.map(([c]) => {
           const e = R[c][mod][v];
           if (!e) {
             const absorbed = mod === "fe" && (v === "(Intercept)" || (c === "c4" && (v === "tr_1Su3Si" || v === "tr_3Su3Si")));
-            return `<td class="num" style="color:#9ca3af">${absorbed ? "absorbed" : ""}</td>`;
+            return `<td class="num" style="color:#9aa3a0">${absorbed ? "absorbed" : ""}</td>`;
           }
           return `<td class="num">${fmt(e.b)}${stars(e.p)}<span class="se">[${e.se.toFixed(3)}]</span></td>`;
         }).join("") + "</tr>";
@@ -292,7 +345,7 @@
       h += `<tr class="sep"><td>Observations</td>` + COLS.map(([c]) => `<td class="num">${R[c].n}</td>`).join("") + "</tr>";
       h += `<tr><td>Groups</td>` + COLS.map(([c]) => `<td class="num">${R[c].groups}</td>`).join("") + "</tr>";
       h += `<tr><td>Hausman test, p-value</td>` + COLS.map(([c]) => {
-        const p = R[c].hausman.p; return `<td class="num" style="${p < 0.05 ? "color:#b45309;font-weight:700" : ""}">${pTxt(p)}</td>`;
+        const p = R[c].hausman.p; return `<td class="num" style="${p < 0.05 ? "color:#e8553e;font-weight:700" : ""}">${pTxt(p)}</td>`;
       }).join("") + "</tr></tbody>";
       $("#c-table").innerHTML = h;
 
@@ -303,43 +356,45 @@
       else note += "The Hausman test does not reject random effects in any column of this sample.";
       $("#c-note").innerHTML = note;
 
-      // stats
-      const c4 = R.c4[mod], c4o = R.c4;
-      const info = c4.used_signalXtr_1Su3Si, grp = c4.used_signalXtr_3Su3Si;
-      const diff = grp.b - info.b, wp = c4o.wald_p[mod];
-      $("#c-stats").innerHTML =
-        stat("", "Extra information (signal × 1Su3Si)", fmt(info.b) + stars(info.p), `slope in 1Su3Si minus slope in 1Su1Si · p = ${pTxt(info.p)}`) +
-        stat("", "Three bosses instead of one (3Su3Si minus 1Su3Si)", fmt(diff), `Wald test of equal slopes: p = ${pTxt(wp)}`) +
+      const c4 = R.c4[mod], info = c4.used_signalXtr_1Su3Si, grp = c4.used_signalXtr_3Su3Si, wp = R.c4.wald_p[mod];
+      let sh = stat("", "Extra information (signal × 1Su3Si)", fmt(info.b) + stars(info.p), `slope in 1Su3Si minus slope in 1Su1Si · p = ${pTxt(info.p)}`) +
+        stat("", "Three bosses instead of one (3Su3Si minus 1Su3Si)", fmt(grp.b - info.b), `Wald test of equal slopes: p = ${pTxt(wp)}`) +
         stat(R.c4.hausman.p < 0.05 ? "alert" : "", "Hausman test, column (4)", "p = " + pTxt(R.c4.hausman.p), R.c4.hausman.p < 0.05 ? "rejects random effects at 5%" : "no evidence against random effects");
+      if (list.length > 1) {
+        const sds = [1, 2, 3].map(t => sdOf(list.map(d => d[t])));
+        sh += stat("small", `Spread of the resampled slopes (SD, ${list.length} draws)`, sds.map(v => v.toFixed(3)).join(" · "),
+          `clustered standard errors: ${[1, 2, 3].map(t => R["c" + t][mod].used_signal.se.toFixed(3)).join(" · ")}`);
+      }
+      $("#c-stats").innerHTML = sh;
 
       const s1 = R.c1[mod].used_signal.b, s2 = R.c2[mod].used_signal.b, s3 = R.c3[mod].used_signal.b;
       $("#c-read").innerHTML = `<b>How to read it:</b> with one hint, a signal that is 1 point higher raises the rating by ${fmt(s1, 2)} points. With three hints the rating moves by ${fmt(s2, 2)} (one boss) and ${fmt(s3, 2)} (three bosses). ` +
         (wp < 0.05 ? "Here the two three-hint systems differ significantly." : "The two three-hint systems are not significantly different from each other.");
 
-      // coefficient chart
       const f = frame($("#c-chart"), {
-        x: [0, 1.1], y: [0, 3], height: 230, margin: { l: 132, b: 46, t: 10, r: 22 },
+        x: [0, 1.1], y: [0, 3], height: 250, margin: { l: 70, b: 46, t: 10, r: 18 },
         xTitle: "Signal slope (rating points per signal point)", yTicks: [], xTicks: [0, 0.2, 0.4, 0.6, 0.8, 1.0], label: "Coefficient plot"
       });
       [1, 2, 3].forEach((t, i) => {
         const yy = f.y(2.5 - i), e = R["c" + t][mod].used_signal, eo = R["c" + t][other].used_signal;
-        el("text", { x: f.m.l - 12, y: yy + 4, "text-anchor": "end", style: "fill:#374151;font-size:13px" }, f.svg).textContent = NAME[t];
+        el("text", { x: f.m.l - 12, y: yy + 4, "text-anchor": "end", style: "fill:#3f4b48;font-size:13px" }, f.svg).textContent = NAME[t];
+        list.forEach((d, j) => el("circle", { cx: f.x(d[t]), cy: yy + (((j * 37) % 21) - 10) * 1.3, r: 2.4, fill: COL[t], "fill-opacity": 0.28 }, f.plot));
         if ($("#c-bench").checked) {
           const bb = bench(BENCH_N[t]).slope;
           el("path", { d: `M${f.x(bb)} ${yy - 8} l6 8 l-6 8 l-6 -8z`, fill: "#fff", stroke: BENCH, "stroke-width": 1.5 }, f.plot);
         }
-        // the other model, faint, for comparison
-        el("circle", { cx: f.x(eo.b), cy: yy + 12, r: 4, fill: "#fff", stroke: COL[t], "stroke-width": 1.5 }, f.plot);
+        el("circle", { cx: f.x(eo.b), cy: yy + 14, r: 4, fill: "#fff", stroke: COL[t], "stroke-width": 1.5 }, f.plot);
         el("line", { x1: f.x(e.b - 1.96 * e.se), x2: f.x(e.b + 1.96 * e.se), y1: yy, y2: yy, stroke: COL[t], "stroke-width": 3, "stroke-linecap": "round" }, f.plot);
         const dot = el("circle", { cx: f.x(e.b), cy: yy, r: 7, fill: COL[t], stroke: "#fff", "stroke-width": 2 }, f.plot);
-        const hit = el("rect", { x: f.m.l, y: yy - 16, width: f.W - f.m.l - f.m.r, height: 34, fill: "transparent" }, f.svg);
+        const hit = el("rect", { x: f.m.l, y: yy - 18, width: f.W - f.m.l - f.m.r, height: 38, fill: "transparent" }, f.svg);
         const html = `<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i><b>${NAME[t]}</b></div>${MODEL}: ${fmt(e.b)} (95% CI ${fmt(e.b - 1.96 * e.se, 2)} to ${fmt(e.b + 1.96 * e.se, 2)})<br>${mod === "re" ? "Fixed" : "Random"} effects: ${fmt(eo.b)}<br>Rational benchmark: ${fmt(bench(BENCH_N[t]).slope)}`;
         hit.addEventListener("mousemove", ev => { showTip(html, ev); dot.setAttribute("r", 8.5); });
         hit.addEventListener("mouseleave", () => { hideTip(); dot.setAttribute("r", 7); });
       });
       $("#c-legend").innerHTML =
-        `<span><i class="lg-dot" style="background:#6b7280"></i>${MODEL} estimate with 95% CI</span>` +
-        `<span><i class="lg-dot" style="border:1.5px solid #6b7280;background:#fff"></i>${mod === "re" ? "Fixed" : "Random"} effects (for comparison)</span>` +
+        `<span><i class="lg-dot" style="background:#6a7572"></i>${MODEL} estimate with 95% CI</span>` +
+        `<span><i class="lg-dot" style="border:1.5px solid #6a7572;background:#fff"></i>${mod === "re" ? "Fixed" : "Random"} effects (for comparison)</span>` +
+        (list.length ? `<span><i class="lg-dot" style="background:#6a7572;opacity:.35;width:7px;height:7px"></i>Resampled estimates</span>` : "") +
         ($("#c-bench").checked ? `<span><i class="lg-dot" style="border:1.5px solid ${BENCH};background:#fff;border-radius:2px;transform:rotate(45deg);width:9px;height:9px"></i>Rational benchmark</span>` : "");
     }
     render();
@@ -347,59 +402,59 @@
   })();
 
   // =========================================================================
-  // Widget D: rating error and employee output (descriptive)
+  // Widget D: rating error and employee output (descriptive, resamplable)
   // =========================================================================
   const Dw = (function () {
+    let sample = null, nDraws = 0;
     onSeg.dView = render;
     $$("#d-checks input").forEach(i => i.addEventListener("change", render));
     $("#d-ci").addEventListener("change", render);
+    $("#d-boot").addEventListener("click", () => { const p = drawGroups(); sample = { pts: expand(p, PTS_G), ags: expand(p, AG_G) }; nDraws++; render(); });
+    $("#d-orig").addEventListener("click", () => { sample = null; render(); });
     const shown = () => $$("#d-checks input").filter(i => i.checked).map(i => +i.dataset.t);
-    const partMean = (t, part) => {
-      const rs = D.perf.filter(p => p.t === t && (part === 1 ? p.r <= 5 : p.r >= 6));
-      return rs.reduce((s, p) => s + p.mean, 0) / rs.length;
-    };
+    const msd = a => { const n = a.length, m = a.reduce((s, v) => s + v, 0) / n; return { mean: m, se: n > 1 ? sdOf(a) / Math.sqrt(n) : 0, n }; };
+    function errStats(pts, t, part) {      // group means of |rating - true output|
+      const G = byGroup(pts.filter(p => p.t === t && (part === 1 ? p.r <= 5 : p.r >= 6)));
+      return msd([...G.values()].map(rs => rs.reduce((s, r) => s + r.d, 0) / rs.length));
+    }
+    const perfStats = (ags, t, r) => msd(ags.filter(a => a.t === t && a.r === r).map(a => a.p));
 
     function render() {
-      const ts = shown(), ci = $("#d-ci").checked;
-      const box = $("#d-chart");
+      const ts = shown(), ci = $("#d-ci").checked, box = $("#d-chart");
+      const pts = sample ? sample.pts : D.points, ags = sample ? sample.ags : D.agents;
+      $("#d-status").innerHTML = sample ? `<b>Resample ${nDraws}:</b> groups drawn with replacement.` : "Showing the original data.";
       if (state.dView === "err") {
-        $("#d-title").textContent = "How far is the rating from the true output?";
+        $("#d-title").textContent = "How far is the rating from the true output?" + (sample ? " (resampled)" : "");
         $("#d-sub").textContent = "Average absolute gap |rating − true output|, in rating points. Lower is better.";
-        const f = frame(box, {
-          x: [0.5, 2.5], y: [0, 3.2], noXGrid: true, margin: { r: 90 },
-          yTitle: "Average rating error", yTicks: [0, 0.5, 1, 1.5, 2, 2.5, 3], label: "Rating error by part"
-        });
+        const f = frame(box, { x: [0.5, 2.5], y: [0, 3.4], noXGrid: true, margin: { r: 80 }, yTitle: "Average rating error", yTicks: [0, 0.5, 1, 1.5, 2, 2.5, 3], label: "Rating error by part" });
         [[1, "Rounds 1–5", "pay = true output"], [2, "Rounds 6–10", "pay = rating"]].forEach(([k, a, b]) => {
-          el("text", { x: f.x(k), y: f.H - f.m.b + 18, "text-anchor": "middle", style: "fill:#374151;font-size:13px" }, f.svg).textContent = a;
+          el("text", { x: f.x(k), y: f.H - f.m.b + 18, "text-anchor": "middle", style: "fill:#3f4b48;font-size:13px" }, f.svg).textContent = a;
           el("text", { x: f.x(k), y: f.H - f.m.b + 34, "text-anchor": "middle" }, f.svg).textContent = b;
         });
         ts.forEach(t => {
-          const dx = (t - 2) * 10;
-          const e1 = D.err.find(e => e.t === t && e.part === 1), e2 = D.err.find(e => e.t === t && e.part === 2);
+          const dx = (t - 2) * 10, e1 = errStats(pts, t, 1), e2 = errStats(pts, t, 2);
           el("line", { x1: f.x(1) + dx, y1: f.y(e1.mean), x2: f.x(2) + dx, y2: f.y(e2.mean), stroke: COL[t], "stroke-width": 2.5 }, f.plot);
           [[1, e1], [2, e2]].forEach(([k, e]) => {
             if (ci) el("line", { x1: f.x(k) + dx, x2: f.x(k) + dx, y1: f.y(e.mean - 1.96 * e.se), y2: f.y(e.mean + 1.96 * e.se), stroke: COL[t], "stroke-width": 1.5, "stroke-opacity": 0.6 }, f.plot);
             const c = el("circle", { cx: f.x(k) + dx, cy: f.y(e.mean), r: 6.5, fill: COL[t], stroke: "#fff", "stroke-width": 2 }, f.svg);
-            c.addEventListener("mousemove", ev => showTip(`<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i><b>${NAME[t]}</b></div>${k === 1 ? "Rounds 1–5" : "Rounds 6–10"}<br>Average error: ${fmt(e.mean, 2)} points<br>95% CI: ${fmt(e.mean - 1.96 * e.se, 2)} to ${fmt(e.mean + 1.96 * e.se, 2)}<br>${e.groups} groups`, ev));
+            c.addEventListener("mousemove", ev => showTip(`<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i><b>${NAME[t]}</b></div>${k === 1 ? "Rounds 1–5" : "Rounds 6–10"}<br>Average error: ${fmt(e.mean, 2)} points<br>95% CI: ${fmt(e.mean - 1.96 * e.se, 2)} to ${fmt(e.mean + 1.96 * e.se, 2)}<br>${e.n} groups`, ev));
             c.addEventListener("mouseleave", hideTip);
           });
-          el("text", { x: f.x(2) + dx + 12, y: f.y(e2.mean) + 4, style: `fill:#374151;font-size:12px;font-weight:600` }, f.svg).textContent = NAME[t];
+          el("text", { x: f.x(2) + dx + 12, y: f.y(e2.mean) + 4, style: "fill:#3f4b48;font-size:12px;font-weight:600" }, f.svg).textContent = NAME[t];
         });
         $("#d-stats").innerHTML = ts.map(t => {
-          const e2 = D.err.find(e => e.t === t && e.part === 2);
-          return stat("grey", `${sw(t)}${NAME[t]}: error when the rating sets pay`, fmt(e2.mean, 2), LONG[t]);
-        }).join("") || stat("grey", "No system selected", "–");
+          const e2 = errStats(pts, t, 2), o2 = errStats(D.points, t, 2);
+          return stat("", `${sw(t)}${NAME[t]}: error when the rating sets pay`, fmt(e2.mean, 2), sample ? `original data: ${fmt(o2.mean, 2)}` : LONG[t]);
+        }).join("") || stat("", "No system selected", "–");
       } else {
-        $("#d-title").textContent = "How much did employees produce?";
+        $("#d-title").textContent = "How much did employees produce?" + (sample ? " (resampled)" : "");
         $("#d-sub").textContent = "Average number of solved tasks per round. The shaded rounds are the ones in which the rating sets pay.";
-        const f = frame(box, {
-          x: [0.6, 10.4], y: [4, 12], xTicks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yTicks: [4, 6, 8, 10, 12],
-          xTitle: "Round", yTitle: "Average output", margin: { r: 70 }, label: "Employee output by round"
-        });
-        el("rect", { x: f.x(5.5), y: f.m.t, width: f.x(10.4) - f.x(5.5), height: f.H - f.m.t - f.m.b, fill: "#4f46e5", "fill-opacity": 0.06 }, f.plot);
-        el("text", { x: f.x(8), y: f.m.t + 14, "text-anchor": "middle", style: "fill:#4338ca;font-size:12px" }, f.svg).textContent = "rating sets pay";
+        const f = frame(box, { x: [0.6, 10.4], y: [3, 13], xTicks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yTicks: [4, 6, 8, 10, 12], xTitle: "Round", yTitle: "Average output", margin: { r: 70 }, label: "Employee output by round" });
+        el("rect", { x: f.x(5.5), y: f.m.t, width: f.x(10.4) - f.x(5.5), height: f.H - f.m.t - f.m.b, fill: "#00463c", "fill-opacity": 0.05 }, f.plot);
+        el("text", { x: f.x(8), y: f.m.t + 14, "text-anchor": "middle", style: "fill:#00463c;font-size:12px" }, f.svg).textContent = "rating sets pay";
+        const series = {};
         ts.forEach(t => {
-          const s = D.perf.filter(p => p.t === t);
+          const s = series[t] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(r => Object.assign({ r }, perfStats(ags, t, r)));
           if (ci) {
             const up = s.map(p => `${f.x(p.r)},${f.y(p.mean + 1.96 * p.se)}`), lo = s.slice().reverse().map(p => `${f.x(p.r)},${f.y(p.mean - 1.96 * p.se)}`);
             el("polygon", { points: up.concat(lo).join(" "), fill: COL[t], "fill-opacity": 0.08 }, f.plot);
@@ -407,31 +462,63 @@
           el("polyline", { points: s.map(p => `${f.x(p.r)},${f.y(p.mean)}`).join(" "), fill: "none", stroke: COL[t], "stroke-width": 2.5, "stroke-linejoin": "round" }, f.plot);
           s.forEach(p => el("circle", { cx: f.x(p.r), cy: f.y(p.mean), r: 3.5, fill: COL[t], stroke: "#fff", "stroke-width": 1.5 }, f.plot));
           const last = s[s.length - 1];
-          el("text", { x: f.x(10) + 10, y: f.y(last.mean) + 4 + (t === 1 ? 6 : t === 3 ? -6 : 0), style: "fill:#374151;font-size:12px;font-weight:600" }, f.svg).textContent = NAME[t];
+          el("text", { x: f.x(10) + 10, y: f.y(last.mean) + 4 + (t === 1 ? 6 : t === 3 ? -6 : 0), style: "fill:#3f4b48;font-size:12px;font-weight:600" }, f.svg).textContent = NAME[t];
         });
-        // crosshair + tooltip
-        const cross = el("line", { y1: f.m.t, y2: f.H - f.m.b, stroke: "#9ca3af", "stroke-dasharray": "3 3", visibility: "hidden" }, f.svg);
+        const cross = el("line", { y1: f.m.t, y2: f.H - f.m.b, stroke: "#9aa3a0", "stroke-dasharray": "3 3", visibility: "hidden" }, f.svg);
         const hit = el("rect", { x: f.m.l, y: f.m.t, width: f.W - f.m.l - f.m.r, height: f.H - f.m.t - f.m.b, fill: "transparent" }, f.svg);
         hit.addEventListener("mousemove", ev => {
           const rect = f.svg.getBoundingClientRect(), px = ((ev.clientX - rect.left) / rect.width) * f.W;
           const r = Math.min(10, Math.max(1, Math.round(1 + ((px - f.x(1)) / (f.x(10) - f.x(1))) * 9)));
           cross.setAttribute("x1", f.x(r)); cross.setAttribute("x2", f.x(r)); cross.setAttribute("visibility", "visible");
-          const rows = ts.map(t => { const p = D.perf.find(q => q.t === t && q.r === r); return `<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i>${NAME[t]}: <b>${fmt(p.mean, 2)}</b></div>`; }).join("");
+          const rows = ts.map(t => `<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i>${NAME[t]}: <b>${fmt(series[t][r - 1].mean, 2)}</b></div>`).join("");
           showTip(`<b>Round ${r}</b>${r >= 6 ? " · rating sets pay" : ""}${rows}`, ev);
         });
         hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); });
+        const part = (t, p) => { const v = series[t].filter(x => p === 1 ? x.r <= 5 : x.r >= 6).map(x => x.mean); return v.reduce((a, b) => a + b, 0) / v.length; };
         $("#d-stats").innerHTML = ts.map(t => {
-          const a = partMean(t, 1), b = partMean(t, 2), d = b - a;
-          return stat("grey", `${sw(t)}${NAME[t]}: change in output, rounds 1–5 → 6–10`, (d >= 0 ? "+" : "") + fmt(d, 2), `${fmt(a, 2)} → ${fmt(b, 2)} tasks per round`);
-        }).join("") || stat("grey", "No system selected", "–");
+          const a = part(t, 1), b = part(t, 2), d = b - a;
+          return stat("", `${sw(t)}${NAME[t]}: change in output, rounds 1–5 → 6–10`, (d >= 0 ? "+" : "") + fmt(d, 2), `${fmt(a, 2)} → ${fmt(b, 2)} tasks per round`);
+        }).join("") || stat("", "No system selected", "–");
       }
       $("#d-legend").innerHTML = ts.map(t => `<span><i class="lg-dot" style="background:${COL[t]}"></i>${NAME[t]}</span>`).join("") +
-        (ci ? `<span><i class="lg-bar" style="background:#9ca3af;opacity:.35"></i>95% confidence interval</span>` : "");
+        (ci ? `<span><i class="lg-bar" style="background:#9aa3a0;opacity:.35"></i>95% confidence interval</span>` : "");
     }
     render();
     return { render };
   })();
 
+  // =========================================================================
+  // Interactive exam questions
+  // =========================================================================
+  (function quiz() {
+    const items = $$(".item"), score = $("#quiz-score");
+    const update = () => {
+      const done = items.filter(i => i.dataset.done), right = done.filter(i => i.dataset.done === "right").length;
+      score.textContent = done.length ? `${right} of ${items.length} correct · ${items.length - done.length} still open` : `${items.length} questions · click an answer to start`;
+    };
+    items.forEach(it => {
+      const btns = $$(".opts button", it), fb = $(".fb", it);
+      btns.forEach(b => b.addEventListener("click", () => {
+        if (it.dataset.done) return;
+        const ok = b.dataset.k === it.dataset.correct;
+        it.dataset.done = ok ? "right" : "wrong";
+        btns.forEach(x => {
+          x.disabled = true;
+          if (x.dataset.k === it.dataset.correct) x.classList.add("right");
+          else if (x === b) x.classList.add("wrong");
+          else x.classList.add("dim");
+        });
+        fb.innerHTML = `<span class="${ok ? "ok" : "no"}">${ok ? "Correct." : "Not quite."}</span> `;
+        fb.appendChild(document.createTextNode(it.dataset.explain));
+        update();
+      }));
+    });
+    $("#quiz-reset").addEventListener("click", () => {
+      items.forEach(it => { delete it.dataset.done; $(".fb", it).innerHTML = ""; $$(".opts button", it).forEach(x => { x.disabled = false; x.classList.remove("right", "wrong", "dim"); }); });
+      update();
+    });
+    update();
+  })();
 
   // =========================================================================
   // Hero picture: one noisy signal vs. the average of three (normal curves)
@@ -467,8 +554,11 @@
   // redraw on resize
   let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { A.render(); Bw.render(); C.render(); Dw.render(); }, 150); });
 
-  // math typesetting (KaTeX, loaded with defer)
+  // formulas: KaTeX renders them as MathML, so no external stylesheet or fonts are needed
   document.addEventListener("DOMContentLoaded", () => {
-    if (window.renderMathInElement) renderMathInElement(document.body, { delimiters: [{ left: "\\[", right: "\\]", display: true }, { left: "\\(", right: "\\)", display: false }], throwOnError: false });
+    if (window.renderMathInElement) renderMathInElement(document.body, {
+      delimiters: [{ left: "\\[", right: "\\]", display: true }, { left: "\\(", right: "\\)", display: false }],
+      output: "mathml", throwOnError: false
+    });
   });
 })();
