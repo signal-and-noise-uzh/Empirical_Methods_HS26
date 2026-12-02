@@ -1,6 +1,6 @@
 # Replication of Ockenfels, Sliwka & Werner, "Multirater Performance Evaluations and Incentives"
 
-Problem Set 3, Empirical Methods (University of Zurich, HS 2026)
+Problem Sets 3 and 4, Empirical Methods (University of Zurich, HS 2026)
 Group: Nanami Fähndrich, Anina Kastner, Nicolas Santner, Stephania Skortidis
 
 This repository contains our own R code for the replication of Table 3 and Figure 1 of
@@ -44,3 +44,27 @@ R 4.4.1 with the packages haven, plm, lmtest, car, flextable, ggplot2 and gridEx
 ```r
 install.packages(c("haven", "plm", "lmtest", "car", "flextable", "ggplot2", "gridExtra"))
 ```
+
+## Problem Set 4: interactive website
+
+Website (GitHub Pages): https://nici0902.github.io/Empirical_Methods_HS26/
+
+The website is plain HTML/CSS/JavaScript in the folder `docs/` (no build step). Formulas are rendered with KaTeX, loaded from the jsDelivr CDN.
+All numbers on the website are computed from the same raw data by one R script:
+
+```r
+# run from the repository root (the folder that contains PS3/, PS4/ and docs/)
+setwd("<path>/Empirical_Methods_HS26")
+source("PS4/code/build_website_data.R")   # writes docs/data.js
+```
+
+| Folder / file | Content |
+|---|---|
+| `PS4/code/build_website_data.R` | Computes the regressions (random and fixed effects for all rounds, rounds 1–5 and rounds 6–10), the descriptive statistics and the data points for the charts → `docs/data.js` |
+| `docs/index.html` | Website: summary, interactive charts and table, exam-style questions |
+| `docs/app.js` | Interactive charts (plain JavaScript and SVG) |
+| `docs/style.css` | Layout and styles |
+| `docs/data.js` | Generated data for the website (do not edit by hand) |
+
+Additional R package for PS4: jsonlite (`install.packages("jsonlite")`).
+To view the website locally, open `docs/index.html` in a browser.
