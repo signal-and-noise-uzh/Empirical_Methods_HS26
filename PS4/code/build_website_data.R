@@ -62,8 +62,9 @@ stopifnot(abs(regs$all$c1$re$used_signal$b - 0.469) < 5e-4,
           abs(regs$all$c4$wald_p$re - 0.457) < 5e-4)
 
 # 3. Raw points for the scatter plot ---------------------------------------------
-points <- data.frame(t = t3$treatment, r = t3$period, s = round(t3$used_signal, 3),
-                     y = t3$rating, q = t3$performance)
+#    g = supervisor group, d = |rating - true performance| (variable "deviation")
+points <- data.frame(t = t3$treatment, r = t3$period, g = t3$group_id, s = round(t3$used_signal, 3),
+                     y = t3$rating, q = t3$performance, d = t3$deviation)
 
 # 4. Descriptives (group-level means, so each supervisor group counts once) ---
 #    (a) rating error |rating - true performance| by treatment and part
@@ -77,6 +78,9 @@ agents <- subset(data, agent == 1)
 perf <- do.call(rbind, lapply(split(agents, list(agents$treatment, agents$period)), function(d)
   data.frame(t = d$treatment[1], r = d$period[1], mean = mean(d$performance), se = se(d$performance), n = nrow(d))))
 
+# employee output per group and round (one employee per group), for resampling on the website
+agent_rows <- data.frame(t = agents$treatment, r = agents$period, g = agents$group_id, p = agents$performance)
+
 # 5. Noise in a single signal (signal - true performance) and the Bayesian
 #    benchmark used in Figure 1 (prior mean and variance as in the authors' do-file)
 noise <- as.data.frame(table(t3_noise = data$first_signal[data$agent == 0] -
@@ -88,7 +92,7 @@ bayes <- list(mP = 8.112329, vP = 3.196103^2, vE = 9)
 rownames(err) <- NULL; rownames(perf) <- NULL
 err <- err[order(err$t, err$part), ]; perf <- perf[order(perf$t, perf$r), ]
 rownames(err) <- NULL; rownames(perf) <- NULL
-site <- list(regs = regs, points = points, err = err,
+site <- list(regs = regs, points = points, agents = agent_rows, err = err,
              perf = perf, noise = noise, bayes = bayes,
              groups = as.list(tapply(t3$group_id, t3$treatment, function(g) length(unique(g)))))
 dir.create("docs", showWarnings = FALSE)
