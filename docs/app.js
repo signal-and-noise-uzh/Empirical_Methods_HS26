@@ -40,7 +40,7 @@
   function stat(cls, label, value, note) {
     return `<div class="stat ${cls}"><span class="lbl">${label}</span><span class="val">${value}</span>${note ? `<span class="note">${note}</span>` : ""}</div>`;
   }
-  const sw = t => `<i class="swatch" style="background:${COL[t]};margin-right:6px"></i>`;
+  const sw = t => `<i class="swatch" style="background:${COL[t]};margin-right:7px"></i>`;
 
   // tooltip
   const tip = $("#tooltip");
@@ -161,10 +161,10 @@
       const within1 = a => (a.filter(e => Math.abs(e) <= 1).length / a.length) * 100;
       const w = bench(n).slope;
       $("#a-stats").innerHTML =
-        stat("green", "True output of the employee (q)", q) +
-        stat(n === 1 ? "indigo" : "orange", "Typical distance between signal and truth (SD)", fmt(sd(cur), 2), `theory: ${n === 1 ? "3.00" : "1.73"} · other setup: ${fmt(sd(oth), 2)}`) +
+        stat("", "True output of the employee (q)", q) +
+        stat("", "Typical distance between signal and truth (SD)", fmt(sd(cur), 2), `theory: ${n === 1 ? "3.00" : "1.73"} · other setup: ${fmt(sd(oth), 2)}`) +
         stat("grey", "Signals within ±1 of the truth", within1(cur).toFixed(1) + "%", `other setup: ${within1(oth).toFixed(1)}%`) +
-        stat("red", "Weight a rational supervisor puts on the signal", fmt(w, 2), n === 1 ? "one noisy signal: trust it only about half" : "average of three: trust it much more");
+        stat("", "Weight a rational supervisor puts on the signal", fmt(w, 2), n === 1 ? "one noisy signal: trust it only about half" : "average of three: trust it much more");
 
       const cName = n === 1 ? "One signal" : "Average of three signals", oName = n === 1 ? "Average of three signals" : "One signal";
       $("#a-legend").innerHTML =
@@ -240,9 +240,9 @@
         });
       } else {
         const t = +sel, fit = fits[t], bb = bench(BENCH_N[t]).slope, dd = d;
-        html += stat("indigo", "Fitted slope in the data", fit ? fmt(fit.b) : "–", "points of rating per point of signal");
-        html += stat("green", "Rational benchmark slope", fmt(bb), BENCH_N[t] === 1 ? "one signal" : "average of three signals");
-        html += stat("orange", "Correlation of the rating with true output", dd.length > 5 ? fmt(corr(dd), 2) : "–", "higher = more accurate ratings");
+        html += stat("", "Fitted slope in the data", fit ? fmt(fit.b) : "–", "points of rating per point of signal");
+        html += stat("", "Rational benchmark slope", fmt(bb), BENCH_N[t] === 1 ? "one signal" : "average of three signals");
+        html += stat("", "Correlation of the rating with true output", dd.length > 5 ? fmt(corr(dd), 2) : "–", "higher = more accurate ratings");
         html += stat("grey", "Ratings in this sample", dd.length, `${new Set(dd.map(p => p.r)).size} round(s)`);
       }
       $("#b-stats").innerHTML = html;
@@ -308,9 +308,9 @@
       const info = c4.used_signalXtr_1Su3Si, grp = c4.used_signalXtr_3Su3Si;
       const diff = grp.b - info.b, wp = c4o.wald_p[mod];
       $("#c-stats").innerHTML =
-        stat("indigo", "Extra information (signal × 1Su3Si)", fmt(info.b) + stars(info.p), `slope in 1Su3Si minus slope in 1Su1Si · p = ${pTxt(info.p)}`) +
-        stat("orange", "Three bosses instead of one (3Su3Si minus 1Su3Si)", fmt(diff), `Wald test of equal slopes: p = ${pTxt(wp)}`) +
-        stat(R.c4.hausman.p < 0.05 ? "red" : "green", "Hausman test, column (4)", "p = " + pTxt(R.c4.hausman.p), R.c4.hausman.p < 0.05 ? "rejects random effects at 5%" : "no evidence against random effects");
+        stat("", "Extra information (signal × 1Su3Si)", fmt(info.b) + stars(info.p), `slope in 1Su3Si minus slope in 1Su1Si · p = ${pTxt(info.p)}`) +
+        stat("", "Three bosses instead of one (3Su3Si minus 1Su3Si)", fmt(diff), `Wald test of equal slopes: p = ${pTxt(wp)}`) +
+        stat(R.c4.hausman.p < 0.05 ? "alert" : "", "Hausman test, column (4)", "p = " + pTxt(R.c4.hausman.p), R.c4.hausman.p < 0.05 ? "rejects random effects at 5%" : "no evidence against random effects");
 
       const s1 = R.c1[mod].used_signal.b, s2 = R.c2[mod].used_signal.b, s3 = R.c3[mod].used_signal.b;
       $("#c-read").innerHTML = `<b>How to read it:</b> with one hint, a signal that is 1 point higher raises the rating by ${fmt(s1, 2)} points. With three hints the rating moves by ${fmt(s2, 2)} (one boss) and ${fmt(s3, 2)} (three bosses). ` +
@@ -430,6 +430,38 @@
     }
     render();
     return { render };
+  })();
+
+
+  // =========================================================================
+  // Hero picture: one noisy signal vs. the average of three (normal curves)
+  // =========================================================================
+  (function hero() {
+    const box = $("#hero-chart"); if (!box) return;
+    const q = 8, sd1 = Math.sqrt(B.vE), sd3 = Math.sqrt(B.vE / 3);
+    const pdf = (x, sd) => Math.exp(-((x - q) ** 2) / (2 * sd * sd)) / (sd * Math.sqrt(2 * Math.PI));
+    function draw() {
+      const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+      box.innerHTML = "";
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, box);
+      const m = { l: 6, r: 6, t: 18, b: 30 };
+      const x = lin(-1, 17, m.l, W - m.r), y = lin(0, pdf(q, sd3) * 1.12, H - m.b, m.t);
+      const path = sd => { let d = ""; for (let v = -1; v <= 17.001; v += 0.1) d += (d ? "L" : "M") + x(v).toFixed(1) + " " + y(pdf(v, sd)).toFixed(1); return d; };
+      const area = sd => path(sd) + `L${x(17)} ${y(0)}L${x(-1)} ${y(0)}Z`;
+      el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: "rgba(255,255,255,.35)" }, svg);
+      [0, 4, 8, 12, 16].forEach(v => {
+        const t = el("text", { x: x(v), y: H - 8, "text-anchor": "middle", style: "fill:rgba(255,255,255,.6);font-size:12px" }, svg); t.textContent = v;
+      });
+      el("path", { d: area(sd1), fill: "rgba(255,255,255,.12)", stroke: "rgba(255,255,255,.85)", "stroke-width": 2 }, svg);
+      el("path", { d: area(sd3), fill: "rgba(230,245,200,.85)", stroke: "#e6f5c8", "stroke-width": 2 }, svg);
+      el("line", { x1: x(q), x2: x(q), y1: m.t - 6, y2: y(0), stroke: "#00463c", "stroke-width": 2, "stroke-dasharray": "4 4" }, svg);
+      const lbl = (tx, ty, txt, anchor, col, w) => { const t = el("text", { x: tx, y: ty, "text-anchor": anchor, style: `fill:${col};font-size:${W < 420 ? 12 : 13.5}px;font-weight:${w}` }, svg); t.textContent = txt; };
+      const small = W < 420;
+      lbl(x(q + sd3 * 1.25) + 4, y(pdf(q + sd3 * 1.25, sd3)) - 6, small ? "average of 3" : "average of three signals", "start", "#e6f5c8", 600);
+      lbl(x(q - sd1 * 1.55) - 4, y(pdf(q - sd1 * 1.55, sd1)) - 8, "one signal", "end", "rgba(255,255,255,.9)", 600);
+      lbl(x(q), m.t - 8 < 10 ? 12 : m.t - 6, "true output", "middle", "rgba(255,255,255,.75)", 500);
+    }
+    const ro = new ResizeObserver(draw); ro.observe(box);
   })();
 
   // redraw on resize
