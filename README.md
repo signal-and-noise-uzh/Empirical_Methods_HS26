@@ -1,7 +1,7 @@
 # Replication of Ockenfels, Sliwka & Werner, "Multirater Performance Evaluations and Incentives"
 
 Problem Sets 3 and 4, Empirical Methods (University of Zurich, HS 2026)
-Group: Nanami Fähndrich, Anina Kastner, Nicolas Santner, Stephania Skortidis
+Team: Signal & Noise
 
 This repository contains our own R code for the replication of Table 3 and Figure 1 of
 Ockenfels, A., Sliwka, D., & Werner, P., *Journal of Labor Economics* 43(4), 985–1004,
@@ -47,7 +47,7 @@ install.packages(c("haven", "plm", "lmtest", "car", "flextable", "ggplot2", "gri
 
 ## Problem Set 4: interactive website
 
-Website (GitHub Pages): https://nici0902.github.io/Empirical_Methods_HS26/
+Website (GitHub Pages): https://signal-and-noise-uzh.github.io/Empirical_Methods_HS26/
 
 The website is plain HTML/CSS/JavaScript in the folder `docs/` (no build step). Formulas are rendered with KaTeX, loaded from the jsDelivr CDN.
 All numbers on the website are computed from the same raw data by one R script:
