@@ -8,7 +8,7 @@
   const D = window.SITE_DATA;
   const COL = { 1: "#257de0", 2: "#f47230", 3: "#00b894" };
   const NAME = { 1: "1Su1Si", 2: "1Su3Si", 3: "3Su3Si" };
-  const LONG = { 1: "One boss, one hint", 2: "One boss, three hints", 3: "Three bosses, one hint each" };
+  const LONG = { 1: "One boss, one signal", 2: "One boss, three signals", 3: "Three bosses, three signals" };
   const INK = "#111827", BENCH = "#6b7280", AXIS = "#9ca3af";
   const NS = "http://www.w3.org/2000/svg";
 
@@ -112,83 +112,6 @@
   }
   $$("[data-groups]").forEach(e => (e.textContent = D.groups[e.dataset.groups]));
 
-  // =========================================================================
-  // Widget A: signals and noise (simulation)
-  // =========================================================================
-  const A = (function () {
-    const noise = D.noise, total = noise.reduce((a, b) => a + b.n, 0);
-    const cum = []; let c = 0; noise.forEach(z => { c += z.n / total; cum.push([c, z.e]); });
-    const draw = () => { const u = Math.random(); return cum.find(z => u <= z[0])[1]; };
-    // number of simulated rounds on a log scale: 5 ... 3000
-    const M_MIN = 5, M_MAX = 3000;
-    const roundsOf = v => {
-      const m = Math.exp(Math.log(M_MIN) + (v / 100) * (Math.log(M_MAX) - Math.log(M_MIN)));
-      return m < 100 ? Math.round(m) : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50;
-    };
-    const posOf = n => Math.round((100 * (Math.log(n) - Math.log(M_MIN))) / (Math.log(M_MAX) - Math.log(M_MIN)));
-    const qS = slider("a-q", render), mS = slider("a-draws", resample, { to: roundsOf, from: posOf });
-    const mNum = document.getElementById("a-draws-num");
-    let eps1 = [], eps3 = [];
-    function resample() {
-      const M = +mNum.value || roundsOf(+mS.value); eps1 = []; eps3 = [];
-      for (let i = 0; i < M; i++) { eps1.push(draw()); eps3.push((draw() + draw() + draw()) / 3); }
-      render();
-    }
-    $("#a-resample").addEventListener("click", resample);
-    $("#a-both").addEventListener("change", render);
-    onSeg.nSignals = render;
-
-    function hist(eps, q) {
-      const h = new Map();
-      eps.forEach(e => { const k = Math.round(q + e); h.set(k, (h.get(k) || 0) + 1); });
-      return h;
-    }
-    function render() {
-      const q = +qS.value, n = +state.nSignals, M = eps1.length;
-      const cur = n === 1 ? eps1 : eps3, oth = n === 1 ? eps3 : eps1;
-      const hc = hist(cur, q), ho = hist(oth, q);
-      const maxShare = Math.max(...[...hc.values(), ...ho.values()].map(v => v / M)) * 100;
-      const f = frame($("#a-chart"), {
-        x: [-5, 24], y: [0, Math.max(25, Math.ceil((maxShare + 3) / 5) * 5)],
-        xTitle: "Signal value the supervisor sees", yTitle: "Share of rounds (%)",
-        yFmt: v => v + "%", xTicks: [-5, 0, 5, 10, 15, 20], label: "Histogram of simulated signals"
-      });
-      const bw = (f.x(1) - f.x(0)) * 0.82;
-      const bars = (h, color, op, outline) => [...h.entries()].forEach(([k, v]) => {
-        const share = (v / M) * 100;
-        const r = el("rect", {
-          x: f.x(k) - bw / 2, y: f.y(share), width: bw, height: Math.max(0, f.y(0) - f.y(share)), rx: 2,
-          fill: outline ? "none" : color, "fill-opacity": op, stroke: outline ? color : "#fff", "stroke-width": outline ? 1.5 : 1,
-          "stroke-dasharray": outline ? "3 2" : null
-        }, f.plot);
-        if (!outline) {
-          r.addEventListener("mousemove", e => showTip(`<b>Signal ≈ ${k}</b><br>${share.toFixed(1)}% of ${M} rounds<br>${n === 1 ? "one signal" : "average of three"}`, e));
-          r.addEventListener("mouseleave", hideTip);
-        }
-      });
-      if ($("#a-both").checked) bars(ho, n === 1 ? COL[2] : COL[1], 0.9, true);
-      bars(hc, n === 1 ? COL[1] : COL[2], 0.75, false);
-      el("line", { x1: f.x(q), x2: f.x(q), y1: f.m.t, y2: f.H - f.m.b, stroke: INK, "stroke-width": 2 }, f.svg);
-      el("text", { x: f.x(q) + 6, y: f.m.t + 12, fill: INK, style: "fill:#111827;font-weight:600" }, f.svg).textContent = "true output q = " + q;
-
-      const sd = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
-      const within1 = a => (a.filter(e => Math.abs(e) <= 1).length / a.length) * 100;
-      const w = bench(n).slope;
-      $("#a-stats").innerHTML =
-        stat("", "True output of the employee (q)", q) +
-        stat("", "Typical distance between signal and truth (SD)", fmt(sd(cur), 2), `theory: ${n === 1 ? "3.00" : "1.73"} · other setup: ${fmt(sd(oth), 2)}`) +
-        stat("grey", "Signals within ±1 of the truth", within1(cur).toFixed(1) + "%", `other setup: ${within1(oth).toFixed(1)}%`) +
-        stat("", "Weight a rational supervisor puts on the signal", fmt(w, 2), n === 1 ? "one noisy signal: trust it only about half" : "average of three: trust it much more");
-
-      const cName = n === 1 ? "One signal" : "Average of three signals", oName = n === 1 ? "Average of three signals" : "One signal";
-      $("#a-legend").innerHTML =
-        `<span><i class="lg-bar" style="background:${n === 1 ? COL[1] : COL[2]}"></i>${cName}</span>` +
-        ($("#a-both").checked ? `<span><i class="lg-bar" style="border:1.5px dashed ${n === 1 ? COL[2] : COL[1]}"></i>${oName} (background)</span>` : "") +
-        `<span><i class="lg-line" style="border-color:${INK}"></i>True output</span>`;
-    }
-    resample();
-    return { render };
-  })();
 
   // =========================================================================
   // Resampling helpers (bootstrap over supervisor groups, within treatment)
@@ -225,91 +148,6 @@
   const sdOf = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
   const resampleIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
 
-  // =========================================================================
-  // Widget B: ratings versus signals (original data or a resample)
-  // =========================================================================
-  const Bw = (function () {
-    let sample = null, nDraws = 0;
-    const fromS = slider("b-from", () => { if (+fromS.value > +toS.value) { toS.value = fromS.value; toS.dispatchEvent(new Event("input")); } render(); });
-    const toS = slider("b-to", () => { if (+toS.value < +fromS.value) { fromS.value = toS.value; fromS.dispatchEvent(new Event("input")); } render(); });
-    $$(".quick button").forEach(b => b.addEventListener("click", () => {
-      const [a, c] = b.dataset.range.split(",");
-      fromS.value = a; toS.value = c;
-      [fromS, toS].forEach(s => s.dispatchEvent(new Event("input")));
-    }));
-    ["b-fit", "b-bench", "b-diag"].forEach(id => $("#" + id).addEventListener("change", render));
-    $("#b-boot").addEventListener("click", () => { sample = expand(drawGroups(), PTS_G); nDraws++; render(); });
-    $("#b-orig").addEventListener("click", () => { sample = null; render(); });
-    onSeg.bTreat = render;
-
-    function ols(d) {
-      const n = d.length, mx = d.reduce((s, p) => s + p.s, 0) / n, my = d.reduce((s, p) => s + p.y, 0) / n;
-      let sxy = 0, sxx = 0; d.forEach(p => { sxy += (p.s - mx) * (p.y - my); sxx += (p.s - mx) ** 2; });
-      const b = sxy / sxx; return { b, a: my - b * mx, n };
-    }
-    function corr(d) {
-      const n = d.length, mx = d.reduce((s, p) => s + p.y, 0) / n, my = d.reduce((s, p) => s + p.q, 0) / n;
-      let sxy = 0, sxx = 0, syy = 0; d.forEach(p => { sxy += (p.y - mx) * (p.q - my); sxx += (p.y - mx) ** 2; syy += (p.q - my) ** 2; });
-      return sxy / Math.sqrt(sxx * syy);
-    }
-    function render() {
-      const a = +fromS.value, c = +toS.value, sel = state.bTreat;
-      const treats = sel === "all" ? [1, 2, 3] : [+sel];
-      const pick = rows => rows.filter(p => p.r >= a && p.r <= c && treats.includes(p.t));
-      const d = pick(sample || D.points), d0 = pick(D.points);
-      const rounds = a === c ? `round ${a}` : `rounds ${a}–${c}`;
-      $("#b-title").textContent = (sel === "all" ? `All three systems, ${rounds}` : `${NAME[sel]}: ${LONG[sel]}, ${rounds}`) + (sample ? " (resampled)" : "");
-      $("#b-status").innerHTML = sample ? `<b>Resample ${nDraws}:</b> 22 / 24 / 27 groups drawn with replacement.` : "Showing the original data.";
-
-      const f = frame($("#b-chart"), { x: [-4, 25], y: [0, 31], xTitle: "Signal (average of the signals the supervisor saw)", yTitle: "Rating", xTicks: [0, 5, 10, 15, 20], yTicks: [0, 5, 10, 15, 20, 25, 30], label: "Scatter plot of ratings against signals" });
-      const agg = new Map();
-      d.forEach(p => { const k = `${p.t}|${p.s}|${p.y}`; agg.set(k, (agg.get(k) || 0) + 1); });
-      [...agg.entries()].sort((u, v) => v[1] - u[1]).forEach(([k, cnt]) => {
-        const [t, s, y] = k.split("|").map(Number);
-        const ci = el("circle", { cx: f.x(s), cy: f.y(y), r: 4 + 2.4 * Math.sqrt(cnt - 1), fill: COL[t], "fill-opacity": sel === "all" ? 0.5 : 0.65, stroke: "#fff", "stroke-width": 1 }, f.plot);
-        ci.addEventListener("mousemove", e => showTip(`<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i><b>${NAME[t]}</b></div>Signal ${fmt(s, 2)} → rating ${y}<br>${cnt} rating${cnt > 1 ? "s" : ""} here`, e));
-        ci.addEventListener("mouseleave", hideTip);
-      });
-      const line = (a0, b0, color, dash, width = 2.5, op = 1) =>
-        el("line", { x1: f.x(-4), y1: f.y(a0 + b0 * -4), x2: f.x(25), y2: f.y(a0 + b0 * 25), stroke: color, "stroke-width": width, "stroke-dasharray": dash, "stroke-linecap": "round", "stroke-opacity": op }, f.plot);
-      if ($("#b-diag").checked) line(0, 1, "#c4c8d0", "2 4", 1.5);
-      const fits = {}, fits0 = {};
-      treats.forEach(t => {
-        const dd = d.filter(p => p.t === t), d0t = d0.filter(p => p.t === t);
-        if (dd.length > 5) fits[t] = ols(dd);
-        if (d0t.length > 5) fits0[t] = ols(d0t);
-      });
-      if ($("#b-bench").checked) (sel === "all" ? [1, 3] : [BENCH_N[sel]]).forEach(n => { const bb = bench(n); line(bb.const, bb.slope, BENCH, "7 5", 2); });
-      if ($("#b-fit").checked) {
-        if (sample) treats.forEach(t => { if (fits0[t]) line(fits0[t].a, fits0[t].b, sel === "all" ? COL[t] : INK, "1 5", 2, 0.55); });
-        treats.forEach(t => { if (fits[t]) line(fits[t].a, fits[t].b, sel === "all" ? COL[t] : INK, null, 2.5); });
-      }
-
-      let html = "";
-      if (sel === "all") {
-        treats.forEach(t => html += stat("", `${sw(t)}${NAME[t]}: fitted slope`, fits[t] ? fmt(fits[t].b) : "–",
-          `rational benchmark ${fmt(bench(BENCH_N[t]).slope)}${sample && fits0[t] ? ` · original ${fmt(fits0[t].b)}` : ""}`));
-      } else {
-        const t = +sel, fit = fits[t];
-        html += stat("", "Fitted slope in the data", fit ? fmt(fit.b) : "–", sample && fits0[t] ? `original data: ${fmt(fits0[t].b)}` : "points of rating per point of signal");
-        html += stat("", "Rational benchmark slope", fmt(bench(BENCH_N[t]).slope), BENCH_N[t] === 1 ? "one signal" : "average of three signals");
-        html += stat("", "Correlation of the rating with true output", d.length > 5 ? fmt(corr(d), 2) : "–", "higher = more accurate ratings");
-        html += stat("", "Ratings in this sample", d.length, `${new Set(d.map(p => p.r)).size} round(s)`);
-      }
-      $("#b-stats").innerHTML = html;
-
-      let lg = sel === "all"
-        ? treats.map(t => `<span><i class="lg-dot" style="background:${COL[t]}"></i>${NAME[t]}</span>`).join("")
-        : `<span><i class="lg-dot" style="background:${COL[sel]}"></i>Ratings (${NAME[sel]})</span>`;
-      if ($("#b-fit").checked) lg += `<span><i class="lg-line" style="border-color:${INK}"></i>Fitted line${sel === "all" ? "s (series colour)" : ""}</span>`;
-      if ($("#b-fit").checked && sample) lg += `<span><i class="lg-dash" style="border-color:${INK};border-top-style:dotted;opacity:.6"></i>Fit on original data</span>`;
-      if ($("#b-bench").checked) lg += `<span><i class="lg-dash" style="border-color:${BENCH}"></i>Rational benchmark${sel === "all" ? " (flatter: one signal, steeper: three)" : ""}</span>`;
-      if ($("#b-diag").checked) lg += `<span><i class="lg-dash" style="border-color:#c4c8d0"></i>Rating = signal</span>`;
-      $("#b-legend").innerHTML = lg;
-    }
-    render();
-    return { render };
-  })();
 
   // =========================================================================
   // Widget C: regression table, RE vs FE, by sample, with resampled slopes
@@ -327,39 +165,35 @@
       }
       render();
     }
-    $("#c-boot1").addEventListener("click", () => addDraws(1));
-    $("#c-boot100").addEventListener("click", () => addDraws(100));
-    $("#c-clear").addEventListener("click", () => { delete draws[key()]; render(); });
     onSeg.cModel = render; onSeg.cSample = render;
-    $("#c-bench").addEventListener("change", render);
     const ROWS = [
       ["used_signal", "Signal"], ["tr_1Su3Si", "1Su3Si"], ["used_signalXtr_1Su3Si", "Signal × 1Su3Si"],
       ["tr_3Su3Si", "3Su3Si"], ["used_signalXtr_3Su3Si", "Signal × 3Su3Si"], ["(Intercept)", "Constant"]
     ];
     const COLS = [["c1", "1Su1Si (1)"], ["c2", "1Su3Si (2)"], ["c3", "3Su3Si (3)"], ["c4", "All (4)"]];
+    const HEAD = { c1: [1, "1Su1Si"], c2: [2, "1Su3Si"], c3: [3, "3Su3Si"], c4: [4, "All systems"] };
     const SAMPLE = { all: "all rounds", early: "rounds 1–5", late: "rounds 6–10" };
 
     function render() {
       const R = D.regs[state.cSample], mod = state.cModel, other = mod === "re" ? "fe" : "re";
       const MODEL = mod === "re" ? "Random effects" : "Fixed effects", list = draws[key()] || [];
       $("#c-table-title").textContent = `${MODEL}, ${SAMPLE[state.cSample]} (original data)`;
-      $("#c-status").innerHTML = list.length ? `<b>${list.length} resample${list.length > 1 ? "s" : ""}</b> shown as small dots.` : "Each resample re-estimates the slopes on 73 groups drawn with replacement.";
 
-      let h = "<thead><tr><th>Variable</th>" + COLS.map(c => `<th>${c[1]}</th>`).join("") + "</tr></thead><tbody>";
+      let h = "<thead><tr><th>Variable</th>" + COLS.map(([c]) => { const [k, n] = HEAD[c]; return `<th${c === "c4" ? ' class="all"' : ""}><span class="col-n">(${k})</span>${COL[k] ? `<i class="col-sw" style="background:${COL[k]}"></i>` : ""}${n}</th>`; }).join("") + "</tr></thead><tbody>";
       ROWS.forEach(([v, lab]) => {
         h += `<tr${v === "used_signal" ? ' class="hl"' : ""}><td>${lab}</td>` + COLS.map(([c]) => {
           const e = R[c][mod][v];
           if (!e) {
             const absorbed = mod === "fe" && (v === "(Intercept)" || (c === "c4" && (v === "tr_1Su3Si" || v === "tr_3Su3Si")));
-            return `<td class="num" style="color:#9aa3a0">${absorbed ? "absorbed" : ""}</td>`;
+            return `<td class="num${c === "c4" ? " all" : ""}"><span class="abs">${absorbed ? "absorbed" : "–"}</span></td>`;
           }
-          return `<td class="num">${fmt(e.b)}${stars(e.p)}<span class="se">[${e.se.toFixed(3)}]</span></td>`;
+          return `<td class="num${c === "c4" ? " all" : ""}">${fmt(e.b)}<sup>${stars(e.p)}</sup><span class="se">(${e.se.toFixed(3)})</span></td>`;
         }).join("") + "</tr>";
       });
-      h += `<tr class="sep"><td>Observations</td>` + COLS.map(([c]) => `<td class="num">${R[c].n}</td>`).join("") + "</tr>";
-      h += `<tr><td>Groups</td>` + COLS.map(([c]) => `<td class="num">${R[c].groups}</td>`).join("") + "</tr>";
+      h += `<tr class="sep"><td>Observations</td>` + COLS.map(([c]) => `<td class="num${c === "c4" ? " all" : ""}">${R[c].n}</td>`).join("") + "</tr>";
+      h += `<tr><td>Groups</td>` + COLS.map(([c]) => `<td class="num${c === "c4" ? " all" : ""}">${R[c].groups}</td>`).join("") + "</tr>";
       h += `<tr><td>Hausman test, p-value</td>` + COLS.map(([c]) => {
-        const p = R[c].hausman.p; return `<td class="num" style="${p < 0.05 ? "color:#e8553e;font-weight:700" : ""}">${pTxt(p)}</td>`;
+        const p = R[c].hausman.p; return `<td class="num${c === "c4" ? " all" : ""}"><span class="${p < 0.05 ? "pill rej" : "pill"}">${pTxt(p)}</span></td>`;
       }).join("") + "</tr></tbody>";
       $("#c-table").innerHTML = h;
 
@@ -382,8 +216,8 @@
       $("#c-stats").innerHTML = sh;
 
       const s1 = R.c1[mod].used_signal.b, s2 = R.c2[mod].used_signal.b, s3 = R.c3[mod].used_signal.b;
-      $("#c-read").innerHTML = `<b>How to read it:</b> with one hint, a signal that is 1 point higher raises the rating by ${fmt(s1, 2)} points. With three hints the rating moves by ${fmt(s2, 2)} (one boss) and ${fmt(s3, 2)} (three bosses). ` +
-        (wp < 0.05 ? "Here the two three-hint systems differ significantly." : "The two three-hint systems are not significantly different from each other.");
+      $("#c-read").innerHTML = `<b>How to read it:</b> with one signal (1Su1Si), a signal that is 1 point higher raises the rating by ${fmt(s1, 2)} points. With three signals the rating moves by ${fmt(s2, 2)} (one boss) and ${fmt(s3, 2)} (three bosses). ` +
+        (wp < 0.05 ? "Here the two three-signal systems differ significantly." : "The two three-signal systems are not significantly different from each other.");
 
       const f = frame($("#c-chart"), {
         x: [0, 1.1], y: [0, 3], height: 250, margin: { l: 70, b: 46, t: 10, r: 18 },
@@ -393,7 +227,7 @@
         const yy = f.y(2.5 - i), e = R["c" + t][mod].used_signal, eo = R["c" + t][other].used_signal;
         el("text", { x: f.m.l - 12, y: yy + 4, "text-anchor": "end", style: "fill:#3f4b48;font-size:13px" }, f.svg).textContent = NAME[t];
         list.forEach((d, j) => el("circle", { cx: f.x(d[t]), cy: yy + (((j * 37) % 21) - 10) * 1.3, r: 2.4, fill: COL[t], "fill-opacity": 0.28 }, f.plot));
-        if ($("#c-bench").checked) {
+        if (true) {
           const bb = bench(BENCH_N[t]).slope;
           el("path", { d: `M${f.x(bb)} ${yy - 8} l6 8 l-6 8 l-6 -8z`, fill: "#fff", stroke: BENCH, "stroke-width": 1.5 }, f.plot);
         }
@@ -409,7 +243,7 @@
         `<span><i class="lg-dot" style="background:#6a7572"></i>${MODEL} estimate with 95% CI</span>` +
         `<span><i class="lg-dot" style="border:1.5px solid #6a7572;background:#fff"></i>${mod === "re" ? "Fixed" : "Random"} effects (for comparison)</span>` +
         (list.length ? `<span><i class="lg-dot" style="background:#6a7572;opacity:.35;width:7px;height:7px"></i>Resampled estimates</span>` : "") +
-        ($("#c-bench").checked ? `<span><i class="lg-dot" style="border:1.5px solid ${BENCH};background:#fff;border-radius:2px;transform:rotate(45deg);width:9px;height:9px"></i>Rational benchmark</span>` : "");
+        (true ? `<span><i class="lg-dot" style="border:1.5px solid ${BENCH};background:#fff;border-radius:2px;transform:rotate(45deg);width:9px;height:9px"></i>Rational benchmark</span>` : "");
     }
     render();
     return { render };
@@ -419,83 +253,35 @@
   // Widget D: rating error and employee output (descriptive, resamplable)
   // =========================================================================
   const Dw = (function () {
-    let sample = null, nDraws = 0;
     onSeg.dView = render;
-    $$("#d-checks input").forEach(i => i.addEventListener("change", render));
-    $("#d-ci").addEventListener("change", render);
-    $("#d-boot").addEventListener("click", () => { const p = drawGroups(); sample = { pts: expand(p, PTS_G), ags: expand(p, AG_G) }; nDraws++; render(); });
-    $("#d-orig").addEventListener("click", () => { sample = null; render(); });
-    const shown = () => $$("#d-checks input").filter(i => i.checked).map(i => +i.dataset.t);
-    const msd = a => { const n = a.length, m = a.reduce((s, v) => s + v, 0) / n; return { mean: m, se: n > 1 ? sdOf(a) / Math.sqrt(n) : 0, n }; };
-    function errStats(pts, t, part) {      // group means of |rating - true output|
-      const G = byGroup(pts.filter(p => p.t === t && (part === 1 ? p.r <= 5 : p.r >= 6)));
-      return msd([...G.values()].map(rs => rs.reduce((s, r) => s + r.d, 0) / rs.length));
+    const SHORT = { 1: "One boss, one signal", 2: "One boss, three signals", 3: "Three bosses, three signals" };
+    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+    function errLate(t) {                 // average |rating - true output| per group, rounds 6-10
+      const G = byGroup(D.points.filter(p => p.t === t && p.r >= 6));
+      return mean([...G.values()].map(rs => mean(rs.map(r => r.d))));
     }
-    const perfStats = (ags, t, r) => msd(ags.filter(a => a.t === t && a.r === r).map(a => a.p));
-
+    const outPart = (t, late) => mean(D.agents.filter(a => a.t === t && (late ? a.r >= 6 : a.r <= 5)).map(a => a.p));
+    function bars(rows, max, unit) {
+      return '<div class="bars">' + rows.map(([t, v, txt]) => {
+        const w = Math.max(0, Math.min(100, (Math.abs(v) / max) * 100));
+        return `<div class="bar-row"><div class="bar-lab"><b><i class="tt-sw" style="background:${COL[t]}"></i>${NAME[t]}</b><span>${SHORT[t]}</span></div>` +
+          `<div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${COL[t]}"></div><span class="bar-val">${txt}${unit}</span></div></div>`;
+      }).join("") + "</div>";
+    }
     function render() {
-      const ts = shown(), ci = $("#d-ci").checked, box = $("#d-chart");
-      const pts = sample ? sample.pts : D.points, ags = sample ? sample.ags : D.agents;
-      $("#d-status").innerHTML = sample ? `<b>Resample ${nDraws}:</b> groups drawn with replacement.` : "Showing the original data.";
       if (state.dView === "err") {
-        $("#d-title").textContent = "How far is the rating from the true output?" + (sample ? " (resampled)" : "");
-        $("#d-sub").textContent = "Average absolute gap |rating − true output|, in rating points. Lower is better.";
-        const f = frame(box, { x: [0.5, 2.5], y: [0, 3.4], noXGrid: true, margin: { r: 80 }, yTitle: "Average rating error", yTicks: [0, 0.5, 1, 1.5, 2, 2.5, 3], label: "Rating error by part" });
-        [[1, "Rounds 1–5", "pay = true output"], [2, "Rounds 6–10", "pay = rating"]].forEach(([k, a, b]) => {
-          el("text", { x: f.x(k), y: f.H - f.m.b + 18, "text-anchor": "middle", style: "fill:#3f4b48;font-size:13px" }, f.svg).textContent = a;
-          el("text", { x: f.x(k), y: f.H - f.m.b + 34, "text-anchor": "middle" }, f.svg).textContent = b;
-        });
-        ts.forEach(t => {
-          const dx = (t - 2) * 10, e1 = errStats(pts, t, 1), e2 = errStats(pts, t, 2);
-          el("line", { x1: f.x(1) + dx, y1: f.y(e1.mean), x2: f.x(2) + dx, y2: f.y(e2.mean), stroke: COL[t], "stroke-width": 2.5 }, f.plot);
-          [[1, e1], [2, e2]].forEach(([k, e]) => {
-            if (ci) el("line", { x1: f.x(k) + dx, x2: f.x(k) + dx, y1: f.y(e.mean - 1.96 * e.se), y2: f.y(e.mean + 1.96 * e.se), stroke: COL[t], "stroke-width": 1.5, "stroke-opacity": 0.6 }, f.plot);
-            const c = el("circle", { cx: f.x(k) + dx, cy: f.y(e.mean), r: 6.5, fill: COL[t], stroke: "#fff", "stroke-width": 2 }, f.svg);
-            c.addEventListener("mousemove", ev => showTip(`<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i><b>${NAME[t]}</b></div>${k === 1 ? "Rounds 1–5" : "Rounds 6–10"}<br>Average error: ${fmt(e.mean, 2)} points<br>95% CI: ${fmt(e.mean - 1.96 * e.se, 2)} to ${fmt(e.mean + 1.96 * e.se, 2)}<br>${e.n} groups`, ev));
-            c.addEventListener("mouseleave", hideTip);
-          });
-          el("text", { x: f.x(2) + dx + 12, y: f.y(e2.mean) + 4, style: "fill:#3f4b48;font-size:12px;font-weight:600" }, f.svg).textContent = NAME[t];
-        });
-        $("#d-stats").innerHTML = ts.map(t => {
-          const e2 = errStats(pts, t, 2), o2 = errStats(D.points, t, 2);
-          return stat("", `${sw(t)}${NAME[t]}: error when the rating sets pay`, fmt(e2.mean, 2), sample ? `original data: ${fmt(o2.mean, 2)}` : LONG[t]);
-        }).join("") || stat("", "No system selected", "–");
+        $("#d-title").textContent = "How far off is the rating?";
+        $("#d-sub").textContent = "Average gap between rating and true output in rounds 6–10, in points. Shorter bar = fairer rating.";
+        const v = [1, 2, 3].map(t => [t, errLate(t), fmt(errLate(t), 2)]);
+        $("#d-chart").innerHTML = bars(v, 3, " points");
+        $("#d-read").innerHTML = `<b>Takeaway:</b> with only one signal the rating is off by ${fmt(v[0][1], 1)} points. With three signals it is only about ${fmt(v[1][1], 1)} points.`;
       } else {
-        $("#d-title").textContent = "How much did employees produce?" + (sample ? " (resampled)" : "");
-        $("#d-sub").textContent = "Average number of solved tasks per round. The shaded rounds are the ones in which the rating sets pay.";
-        const f = frame(box, { x: [0.6, 10.4], y: [3, 13], xTicks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yTicks: [4, 6, 8, 10, 12], xTitle: "Round", yTitle: "Average output", margin: { r: 70 }, label: "Employee output by round" });
-        el("rect", { x: f.x(5.5), y: f.m.t, width: f.x(10.4) - f.x(5.5), height: f.H - f.m.t - f.m.b, fill: "#00463c", "fill-opacity": 0.05 }, f.plot);
-        el("text", { x: f.x(8), y: f.m.t + 14, "text-anchor": "middle", style: "fill:#00463c;font-size:12px" }, f.svg).textContent = "rating sets pay";
-        const series = {};
-        ts.forEach(t => {
-          const s = series[t] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(r => Object.assign({ r }, perfStats(ags, t, r)));
-          if (ci) {
-            const up = s.map(p => `${f.x(p.r)},${f.y(p.mean + 1.96 * p.se)}`), lo = s.slice().reverse().map(p => `${f.x(p.r)},${f.y(p.mean - 1.96 * p.se)}`);
-            el("polygon", { points: up.concat(lo).join(" "), fill: COL[t], "fill-opacity": 0.08 }, f.plot);
-          }
-          el("polyline", { points: s.map(p => `${f.x(p.r)},${f.y(p.mean)}`).join(" "), fill: "none", stroke: COL[t], "stroke-width": 2.5, "stroke-linejoin": "round" }, f.plot);
-          s.forEach(p => el("circle", { cx: f.x(p.r), cy: f.y(p.mean), r: 3.5, fill: COL[t], stroke: "#fff", "stroke-width": 1.5 }, f.plot));
-          const last = s[s.length - 1];
-          el("text", { x: f.x(10) + 10, y: f.y(last.mean) + 4 + (t === 1 ? 6 : t === 3 ? -6 : 0), style: "fill:#3f4b48;font-size:12px;font-weight:600" }, f.svg).textContent = NAME[t];
-        });
-        const cross = el("line", { y1: f.m.t, y2: f.H - f.m.b, stroke: "#9aa3a0", "stroke-dasharray": "3 3", visibility: "hidden" }, f.svg);
-        const hit = el("rect", { x: f.m.l, y: f.m.t, width: f.W - f.m.l - f.m.r, height: f.H - f.m.t - f.m.b, fill: "transparent" }, f.svg);
-        hit.addEventListener("mousemove", ev => {
-          const rect = f.svg.getBoundingClientRect(), px = ((ev.clientX - rect.left) / rect.width) * f.W;
-          const r = Math.min(10, Math.max(1, Math.round(1 + ((px - f.x(1)) / (f.x(10) - f.x(1))) * 9)));
-          cross.setAttribute("x1", f.x(r)); cross.setAttribute("x2", f.x(r)); cross.setAttribute("visibility", "visible");
-          const rows = ts.map(t => `<div class="tt-row"><i class="tt-sw" style="background:${COL[t]}"></i>${NAME[t]}: <b>${fmt(series[t][r - 1].mean, 2)}</b></div>`).join("");
-          showTip(`<b>Round ${r}</b>${r >= 6 ? " · rating sets pay" : ""}${rows}`, ev);
-        });
-        hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); });
-        const part = (t, p) => { const v = series[t].filter(x => p === 1 ? x.r <= 5 : x.r >= 6).map(x => x.mean); return v.reduce((a, b) => a + b, 0) / v.length; };
-        $("#d-stats").innerHTML = ts.map(t => {
-          const a = part(t, 1), b = part(t, 2), d = b - a;
-          return stat("", `${sw(t)}${NAME[t]}: change in output, rounds 1–5 → 6–10`, (d >= 0 ? "+" : "") + fmt(d, 2), `${fmt(a, 2)} → ${fmt(b, 2)} tasks per round`);
-        }).join("") || stat("", "No system selected", "–");
+        $("#d-title").textContent = "Do employees work harder?";
+        $("#d-sub").textContent = "Change in solved tasks per round once the rating sets pay (rounds 1–5 → 6–10). Longer bar = bigger increase.";
+        const v = [1, 2, 3].map(t => { const d = outPart(t, 1) - outPart(t, 0); return [t, d, Math.abs(d) < 0.05 ? fmt(d, 2) + " tasks (no change)" : (d > 0 ? "+" : "") + fmt(d, 1) + " tasks"]; });
+        $("#d-chart").innerHTML = bars(v, 1.4, "");
+        $("#d-read").innerHTML = "<b>Takeaway:</b> when ratings are accurate (three signals), effort pays off, so employees work harder. With one signal, output stays flat.";
       }
-      $("#d-legend").innerHTML = ts.map(t => `<span><i class="lg-dot" style="background:${COL[t]}"></i>${NAME[t]}</span>`).join("") +
-        (ci ? `<span><i class="lg-bar" style="background:#9aa3a0;opacity:.35"></i>95% confidence interval</span>` : "");
     }
     render();
     return { render };
@@ -566,7 +352,7 @@
   })();
 
   // redraw on resize
-  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { A.render(); Bw.render(); C.render(); Dw.render(); }, 150); });
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { C.render(); Dw.render(); }, 150); });
 
   // formulas: KaTeX renders them as MathML, so no external stylesheet or fonts are needed
   document.addEventListener("DOMContentLoaded", () => {
