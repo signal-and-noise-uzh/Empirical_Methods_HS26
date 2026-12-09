@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -21,7 +21,7 @@
   <nav class="bar">
     <a class="brand" href="#top"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e6f5c8"/><path d="M3 25C9 25 10.5 15 16 15S23 25 29 25Z" fill="#00463c" fill-opacity=".28"/><path d="M9 25C12.6 25 13.2 8 16 8S19.4 25 23 25Z" fill="#00463c"/></svg>Signal &amp; Noise</a>
     <div class="links">
-      <a href="#summary">Summary</a><a href="#experiment">Experiment</a><a href="#results">Results</a><a href="#questions">Exam questions</a>
+      <a href="#summary">Summary</a><a href="#experiment">Experiment</a><a href="#noise">Simulation</a><a href="#results">Results</a><a href="#questions">Exam questions</a>
     </div>
   </nav>
   <div class="hero-grid" style="padding-bottom:clamp(48px,7vw,96px)">
@@ -115,8 +115,51 @@
     </div>
   </section>
 
+  <!-- ===================== WIDGET A: NOISE ===================== -->
+  <section id="noise" class="band">
+    <div class="wrap">
+      <h2 class="sec-title">Why three signals beat one: try it yourself</h2>
+      <p class="sec-lead">A signal is the true output plus random noise, drawn from the real noise of the experiment. Simulate many rounds and compare one signal with the average of three: the average lands much closer to the truth. The more rounds you simulate, the smoother the bell shape.</p>
+
+      <div class="widget">
+        <div class="controls">
+          <div class="tabs" role="tablist" data-seg="nSignals">
+            <button role="tab" data-v="1" class="on">One signal</button>
+            <button role="tab" data-v="3">Average of three</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label for="a-q">True output of the employee</label><input class="num-in" id="a-q-num" type="number" min="2" max="16" step="1" aria-label="True output, number"></div>
+            <input id="a-q" type="range" min="2" max="16" step="1" value="8">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label for="a-draws">Simulated rounds</label><input class="num-in" id="a-draws-num" type="number" min="5" max="3000" step="1" aria-label="Simulated rounds, number"></div>
+            <input id="a-draws" type="range" min="0" max="100" step="1" value="83" aria-describedby="a-draws-note">
+            <p class="status" id="a-draws-note">Drag the slider or type a number from 5 to 3000. With few rounds the picture is rough and changes a lot with every draw; with many rounds it settles on the true spread.</p>
+          </div>
+          <button class="btn" id="a-resample"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Draw new signals</button>
+          <label class="check"><input type="checkbox" id="a-both" checked> Show the other setup as an outline</label>
+        </div>
+        <figure class="fig">
+          <figcaption><strong>What the supervisor sees</strong><span>How often each signal value appears. The dark line is the true output.</span></figcaption>
+          <div class="chart" id="a-chart"></div>
+          <div class="legend" id="a-legend"></div>
+        </figure>
+      </div>
+      <div class="stats" id="a-stats"></div>
+      <details class="maths">
+        <summary>Show the maths</summary>
+        <div class="maths-grid">
+          <div><h4>Signal</h4><p>\[ s_j = q + \varepsilon_j,\qquad \operatorname{Var}(\varepsilon_j)\approx 9 \]</p><p>Each signal is the true output plus independent noise.</p></div>
+          <div><h4>Average of three</h4><p>\[ \operatorname{Var}(\bar s - q)=\tfrac{9}{3}=3 \]</p><p>Averaging cuts the noise variance by a factor of three.</p></div>
+          <div><h4>Rational rating</h4><p>\[ E(q\mid \bar s)=\mu+w_n(\bar s-\mu),\quad w_n=\frac{\sigma_q^2}{\sigma_q^2+9/n} \]</p><p>A careful supervisor trusts a precise signal more: \(w_1\approx 0.53\), \(w_3\approx 0.77\).</p></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+
   <!-- ===================== RESULTS (Table 3 + extension) ===================== -->
-  <section id="results" class="band">
+  <section id="results" class="band tint">
     <div class="wrap">
       <h2 class="sec-title">Result 1: with three signals, ratings follow the signal more closely</h2>
       <p class="sec-lead">The slope says by how many points the rating rises when the signal rises by one point. The diamond is what a perfectly rational supervisor would do.
@@ -163,7 +206,7 @@
   </section>
 
   <!-- ===================== EFFECTS (Figure 1) ===================== -->
-  <section id="effects" class="band tint">
+  <section id="effects" class="band">
     <div class="wrap">
       <h2 class="sec-title">Result 2: ratings get more accurate, and employees respond</h2>
       <p class="sec-lead">Two simple questions. Switch between them with the buttons.</p>
@@ -185,7 +228,7 @@
   </section>
 
   <!-- ===================== TRUST ===================== -->
-  <section id="trust" class="band">
+  <section id="trust" class="band tint">
     <div class="wrap">
       <h2 class="sec-title">How much can we trust this?</h2>
       <div class="trust-list">
@@ -198,7 +241,7 @@
   </section>
 
   <!-- ===================== EXAM QUESTIONS ===================== -->
-  <section id="questions" class="band tint">
+  <section id="questions" class="band">
     <div class="wrap narrow">
       <h2 class="sec-title">Test yourself: three exam-style questions</h2>
       <p class="sec-lead">Click an answer for instant feedback.</p>
@@ -341,7 +384,7 @@
 </footer>
 
 <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
-<script src="data.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="data.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

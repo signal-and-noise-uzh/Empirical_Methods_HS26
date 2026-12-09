@@ -83,7 +83,7 @@
   }
 
   // segmented controls and sliders
-  const state = { nSignals: "1", bTreat: "1", cModel: "re", cSample: "all", dView: "err" };
+  const state = { nSignals: "1", bTreat: "1", bRounds: "all", cModel: "re", cSample: "all", dView: "err" };
   const onSeg = {};
   $$("[data-seg]").forEach(seg => {
     const key = seg.dataset.seg;
@@ -147,6 +147,85 @@
   }
   const sdOf = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
   const resampleIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
+
+
+  // =========================================================================
+  // Widget A: signals and noise (simulation)
+  // =========================================================================
+  const A = (function () {
+    const noise = D.noise, total = noise.reduce((a, b) => a + b.n, 0);
+    const cum = []; let c = 0; noise.forEach(z => { c += z.n / total; cum.push([c, z.e]); });
+    const draw = () => { const u = Math.random(); return cum.find(z => u <= z[0])[1]; };
+    // number of simulated rounds on a log scale: 5 ... 3000
+    const M_MIN = 5, M_MAX = 3000;
+    const roundsOf = v => {
+      const m = Math.exp(Math.log(M_MIN) + (v / 100) * (Math.log(M_MAX) - Math.log(M_MIN)));
+      return m < 100 ? Math.round(m) : m < 1000 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50;
+    };
+    const posOf = n => Math.round((100 * (Math.log(n) - Math.log(M_MIN))) / (Math.log(M_MAX) - Math.log(M_MIN)));
+    const qS = slider("a-q", render), mS = slider("a-draws", resample, { to: roundsOf, from: posOf });
+    const mNum = document.getElementById("a-draws-num");
+    let eps1 = [], eps3 = [];
+    function resample() {
+      const M = +mNum.value || roundsOf(+mS.value); eps1 = []; eps3 = [];
+      for (let i = 0; i < M; i++) { eps1.push(draw()); eps3.push((draw() + draw() + draw()) / 3); }
+      render();
+    }
+    $("#a-resample").addEventListener("click", resample);
+    $("#a-both").addEventListener("change", render);
+    onSeg.nSignals = render;
+
+    function hist(eps, q) {
+      const h = new Map();
+      eps.forEach(e => { const k = Math.round(q + e); h.set(k, (h.get(k) || 0) + 1); });
+      return h;
+    }
+    function render() {
+      const q = +qS.value, n = +state.nSignals, M = eps1.length;
+      const cur = n === 1 ? eps1 : eps3, oth = n === 1 ? eps3 : eps1;
+      const hc = hist(cur, q), ho = hist(oth, q);
+      const maxShare = Math.max(...[...hc.values(), ...ho.values()].map(v => v / M)) * 100;
+      const f = frame($("#a-chart"), {
+        x: [-5, 24], y: [0, Math.max(25, Math.ceil((maxShare + 3) / 5) * 5)],
+        xTitle: "Signal value the supervisor sees", yTitle: "Share of rounds (%)",
+        yFmt: v => v + "%", xTicks: [-5, 0, 5, 10, 15, 20], label: "Histogram of simulated signals"
+      });
+      const bw = (f.x(1) - f.x(0)) * 0.82;
+      const bars = (h, color, op, outline) => [...h.entries()].forEach(([k, v]) => {
+        const share = (v / M) * 100;
+        const r = el("rect", {
+          x: f.x(k) - bw / 2, y: f.y(share), width: bw, height: Math.max(0, f.y(0) - f.y(share)), rx: 2,
+          fill: outline ? "none" : color, "fill-opacity": op, stroke: outline ? color : "#fff", "stroke-width": outline ? 1.5 : 1,
+          "stroke-dasharray": outline ? "3 2" : null
+        }, f.plot);
+        if (!outline) {
+          r.addEventListener("mousemove", e => showTip(`<b>Signal ≈ ${k}</b><br>${share.toFixed(1)}% of ${M} rounds<br>${n === 1 ? "one signal" : "average of three"}`, e));
+          r.addEventListener("mouseleave", hideTip);
+        }
+      });
+      if ($("#a-both").checked) bars(ho, n === 1 ? COL[2] : COL[1], 0.9, true);
+      bars(hc, n === 1 ? COL[1] : COL[2], 0.75, false);
+      el("line", { x1: f.x(q), x2: f.x(q), y1: f.m.t, y2: f.H - f.m.b, stroke: INK, "stroke-width": 2 }, f.svg);
+      el("text", { x: f.x(q) + 6, y: f.m.t + 12, fill: INK, style: "fill:#111827;font-weight:600" }, f.svg).textContent = "true output q = " + q;
+
+      const sd = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
+      const within1 = a => (a.filter(e => Math.abs(e) <= 1).length / a.length) * 100;
+      const w = bench(n).slope;
+      $("#a-stats").innerHTML =
+        stat("", "True output of the employee (q)", q) +
+        stat("", "Typical distance between signal and truth (SD)", fmt(sd(cur), 2), `theory: ${n === 1 ? "3.00" : "1.73"} · other setup: ${fmt(sd(oth), 2)}`) +
+        stat("grey", "Signals within ±1 of the truth", within1(cur).toFixed(1) + "%", `other setup: ${within1(oth).toFixed(1)}%`) +
+        stat("", "Weight a rational supervisor puts on the signal", fmt(w, 2), n === 1 ? "one noisy signal: trust it only about half" : "average of three: trust it much more");
+
+      const cName = n === 1 ? "One signal" : "Average of three signals", oName = n === 1 ? "Average of three signals" : "One signal";
+      $("#a-legend").innerHTML =
+        `<span><i class="lg-bar" style="background:${n === 1 ? COL[1] : COL[2]}"></i>${cName}</span>` +
+        ($("#a-both").checked ? `<span><i class="lg-bar" style="border:1.5px dashed ${n === 1 ? COL[2] : COL[1]}"></i>${oName} (background)</span>` : "") +
+        `<span><i class="lg-line" style="border-color:${INK}"></i>True output</span>`;
+    }
+    resample();
+    return { render };
+  })();
 
 
   // =========================================================================
@@ -352,7 +431,7 @@
   })();
 
   // redraw on resize
-  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { C.render(); Dw.render(); }, 150); });
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { A.render(); C.render(); Dw.render(); }, 150); });
 
   // formulas: KaTeX renders them as MathML, so no external stylesheet or fonts are needed
   document.addEventListener("DOMContentLoaded", () => {
