@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One Boss or Three? | Signal &amp; Noise</title>
+  <meta name="description" content="An interactive replication of Ockenfels, Sliwka and Werner (2025): do more information and more raters make performance evaluations better?">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300463c'/%3E%3Cpath d='M3 25C9 25 10.5 15 16 15S23 25 29 25Z' fill='%23e6f5c8' fill-opacity='.35'/%3E%3Cpath d='M9 25C12.6 25 13.2 8 16 8S19.4 25 23 25Z' fill='%23e6f5c8'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+
+<!-- ===================== HERO ===================== -->
+<header class="hero" id="top">
+ <div class="wrap">
+  <nav class="bar">
+    <a class="brand" href="#top"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e6f5c8"/><path d="M3 25C9 25 10.5 15 16 15S23 25 29 25Z" fill="#00463c" fill-opacity=".28"/><path d="M9 25C12.6 25 13.2 8 16 8S19.4 25 23 25Z" fill="#00463c"/></svg>Signal &amp; Noise</a>
+    <div class="links">
+      <a href="#summary">Summary</a><a href="#experiment">Experiment</a><a href="#noise">Noise</a><a href="#data">Data</a><a href="#results">Results</a><a href="#effects">Effects</a><a href="#questions">Exam questions</a>
+    </div>
+  </nav>
+  <div class="hero-grid">
+    <div class="hero-text">
+      <p class="kicker">A replication of Ockenfels, Sliwka and Werner (2025), <em>Journal of Labor Economics</em></p>
+      <h1>Better performance reviews come from more information, not from more bosses</h1>
+      <p class="lead">Supervisors rate employees without seeing their true performance. A lab experiment shows what helps them rate fairly. Explore the original data, our replication and our own robustness check.</p>
+    </div>
+    <figure class="hero-fig">
+      <div id="hero-chart" class="hero-chart" role="img" aria-label="Illustration: one noisy signal is spread widely around the true output, the average of three signals is much tighter."></div>
+      <figcaption>What a supervisor sees about an employee whose true output is 8: one signal scatters widely, the average of three lands much closer.</figcaption>
+    </figure>
+  </div>
+  <div class="hero-figs">
+    <div><span class="hf-val">0.47 → 0.71</span><span class="hf-lbl">How strongly a rating follows the signal with one hint and with three hints</span></div>
+    <div><span class="hf-val">2.37 → 1.52</span><span class="hf-lbl">Average rating error in rounds 6–10 (rating points), one hint vs. three hints</span></div>
+    <div><span class="hf-val">p = 0.46</span><span class="hf-lbl">Three bosses vs. one boss with three hints: no significant difference</span></div>
+  </div>
+ </div>
+</header>
+
+<main>
+
+  <!-- ===================== SUMMARY BOX ===================== -->
+  <section id="summary" class="band">
+    <div class="wrap">
+      <div class="summary">
+        <h2>The paper in one minute</h2>
+        <div class="summary-grid">
+          <div>
+            <h3>The question</h3>
+            <p>Your pay often depends on how your boss rates you, but a boss rarely sees everything you do.
+              Do ratings get better when the boss gets <strong>more information</strong> about your work,
+              or when <strong>several bosses</strong> decide together?</p>
+            <h3>What the authors did</h3>
+            <p>In a lab in Cologne, 200 participants played “employees” and “supervisors” for ten rounds.
+              Employees worked on a simple real-effort task. Supervisors never saw the true result, only noisy hints (“signals”)
+              about it, and then gave a rating. In the last five rounds, the rating decided the employee’s pay.</p>
+          </div>
+          <div>
+            <h3>Main takeaways</h3>
+            <ul class="takeaways">
+              <li>With three hints instead of one, supervisors follow the hints more closely and their ratings land closer to the truth.</li>
+              <li>Three supervisors who each see one hint do about as well as one supervisor who sees all three. The gain comes from the information, not from the group.</li>
+              <li>Once pay depended on the rating, output rose in both three-hint systems but stayed flat with a single hint. The authors conclude that better ratings can also motivate employees.</li>
+            </ul>
+            <h3>What we did</h3>
+            <p>We re-ran the authors’ main table from the raw data in R and got the same numbers to three decimals.
+              As an extension, we re-estimated it with a different panel method (fixed effects): the conclusions hold.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EXPERIMENT ===================== -->
+  <section id="experiment" class="band tint">
+    <div class="wrap">
+      <h2 class="sec-title">Three ways to rate an employee</h2>
+      <p class="sec-lead">Each group was randomly assigned to one of three rating systems. Everything else was identical.</p>
+      <div class="treatments">
+        <article class="tcard" style="--tc: var(--s1)">
+          <div class="ticon" aria-hidden="true">
+            <svg viewBox="44 0 32 48"><g class="boss"><circle cx="60" cy="14" r="8"/><path d="M46 40c0-8 6-13 14-13s14 5 14 13z"/></g></svg>
+            <div class="hints"><span class="hint"></span></div>
+          </div>
+          <h3>One boss, one hint</h3>
+          <p class="tlabel">1Su1Si · <span data-groups="1"></span> groups</p>
+          <p>A single supervisor sees one noisy signal of the employee’s true output. This is the baseline.</p>
+        </article>
+        <article class="tcard" style="--tc: var(--s2)">
+          <div class="ticon" aria-hidden="true">
+            <svg viewBox="44 0 32 48"><g class="boss"><circle cx="60" cy="14" r="8"/><path d="M46 40c0-8 6-13 14-13s14 5 14 13z"/></g></svg>
+            <div class="hints"><span class="hint"></span><span class="hint"></span><span class="hint"></span></div>
+          </div>
+          <h3>One boss, three hints</h3>
+          <p class="tlabel">1Su3Si · <span data-groups="2"></span> groups</p>
+          <p>A single supervisor sees three independent signals. More information, same number of raters.</p>
+        </article>
+        <article class="tcard" style="--tc: var(--s3)">
+          <div class="ticon" aria-hidden="true">
+            <svg viewBox="14 0 92 48"><g class="boss"><circle cx="30" cy="14" r="8"/><path d="M16 40c0-8 6-13 14-13s14 5 14 13z"/><circle cx="60" cy="14" r="8"/><path d="M46 40c0-8 6-13 14-13s14 5 14 13z"/><circle cx="90" cy="14" r="8"/><path d="M76 40c0-8 6-13 14-13s14 5 14 13z"/></g></svg>
+            <div class="hints"><span class="hint"></span><span class="hint"></span><span class="hint"></span></div>
+          </div>
+          <h3>Three bosses, one hint each</h3>
+          <p class="tlabel">3Su3Si · <span data-groups="3"></span> groups</p>
+          <p>Three supervisors each see their own signal and must agree on one common rating.</p>
+        </article>
+      </div>
+      <div class="timeline">
+        <div class="tl-part">
+          <p class="tl-rounds">Rounds 1–5</p>
+          <p>Employees are paid for their <strong>true</strong> output. Supervisors already give ratings, but the rating does not affect pay.</p>
+        </div>
+        <div class="tl-part tl-pay">
+          <p class="tl-rounds">Rounds 6–10</p>
+          <p>Employees are paid according to the <strong>rating</strong> (15 points of lab money per rating point). Now the quality of the rating matters for their wallet.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== WIDGET A: NOISE ===================== -->
+  <section id="noise" class="band">
+    <div class="wrap">
+      <h2 class="sec-title">One hint is noisy, the average of three is not</h2>
+      <p class="sec-lead">A signal is the true output plus random noise drawn by the computer, using the actual noise distribution of the experiment.
+        Simulate what a supervisor would see and compare one signal with the average of three.</p>
+
+      <div class="widget">
+        <div class="controls">
+          <div class="tabs" role="tablist" data-seg="nSignals">
+            <button role="tab" data-v="1" class="on">One signal</button>
+            <button role="tab" data-v="3">Average of three</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label for="a-q">True output of the employee</label><input class="num-in" id="a-q-num" type="number" min="2" max="16" step="1" aria-label="True output, number"></div>
+            <input id="a-q" type="range" min="2" max="16" step="1" value="8">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label for="a-draws">Simulated rounds</label><input class="num-in" id="a-draws-num" type="number" min="5" max="3000" step="1" aria-label="Simulated rounds, number"></div>
+            <input id="a-draws" type="range" min="0" max="100" step="1" value="83" aria-describedby="a-draws-note">
+            <p class="status" id="a-draws-note">Drag the slider or type a number from 5 to 3000. With few rounds the picture is rough and changes a lot with every draw; with many rounds it settles on the true spread.</p>
+          </div>
+          <button class="btn" id="a-resample"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Draw new signals</button>
+          <label class="check"><input type="checkbox" id="a-both" checked> Show the other setup as an outline</label>
+        </div>
+        <figure class="fig">
+          <figcaption><strong>What the supervisor sees</strong><span>How often each signal value appears. The dark line is the true output.</span></figcaption>
+          <div class="chart" id="a-chart"></div>
+          <div class="legend" id="a-legend"></div>
+        </figure>
+      </div>
+      <div class="stats" id="a-stats"></div>
+      <details class="maths">
+        <summary>Show the maths</summary>
+        <div class="maths-grid">
+          <div><h4>Signal</h4><p>\[ s_j = q + \varepsilon_j,\qquad \operatorname{Var}(\varepsilon_j)\approx 9 \]</p><p>Each signal is the true output plus independent noise.</p></div>
+          <div><h4>Average of three</h4><p>\[ \operatorname{Var}(\bar s - q)=\tfrac{9}{3}=3 \]</p><p>Averaging cuts the noise variance by a factor of three.</p></div>
+          <div><h4>Rational rating</h4><p>\[ E(q\mid \bar s)=\mu+w_n(\bar s-\mu),\quad w_n=\frac{\sigma_q^2}{\sigma_q^2+9/n} \]</p><p>A careful supervisor trusts a precise signal more: \(w_1\approx 0.53\), \(w_3\approx 0.77\).</p></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===================== WIDGET B: SCATTER ===================== -->
+  <section id="data" class="band tint">
+    <div class="wrap">
+      <h2 class="sec-title">Supervisors follow the signal more closely when they see three hints</h2>
+      <p class="sec-lead">Every circle is a rating from the experiment (730 in total). A steeper line means that the ratings follow the signals more closely.
+        Compare it with the line a perfectly rational supervisor would draw. <em>Resample groups</em> draws the same number of supervisor groups at random, with replacement, as if the experiment had been run again with other people.</p>
+
+      <div class="widget">
+        <div class="controls">
+          <div class="tabs" role="tablist" data-seg="bTreat">
+            <button role="tab" data-v="1" class="on">1Su1Si</button>
+            <button role="tab" data-v="2">1Su3Si</button>
+            <button role="tab" data-v="3">3Su3Si</button>
+            <button role="tab" data-v="all">All</button>
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label for="b-from">First round</label><input class="num-in" id="b-from-num" type="number" min="1" max="10" step="1" aria-label="First round, number"></div>
+            <input id="b-from" type="range" min="1" max="10" step="1" value="1">
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><label for="b-to">Last round</label><input class="num-in" id="b-to-num" type="number" min="1" max="10" step="1" aria-label="Last round, number"></div>
+            <input id="b-to" type="range" min="1" max="10" step="1" value="10">
+          </div>
+          <div class="quick">
+            <button data-range="1,10">All rounds</button>
+            <button data-range="1,5">Rounds 1–5</button>
+            <button data-range="6,10">Rounds 6–10</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="b-boot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Resample groups</button>
+            <button class="btn ghost" id="b-orig">Original</button>
+          </div>
+          <p class="status" id="b-status"></p>
+          <label class="check"><input type="checkbox" id="b-fit" checked> Fitted line (data)</label>
+          <label class="check"><input type="checkbox" id="b-bench" checked> Rational benchmark</label>
+          <label class="check"><input type="checkbox" id="b-diag"> Rating = signal</label>
+        </div>
+        <figure class="fig">
+          <figcaption><strong id="b-title">Ratings versus signals</strong><span>Larger circles mean that several ratings share the same point. Hover for details.</span></figcaption>
+          <div class="chart" id="b-chart"></div>
+          <div class="legend" id="b-legend"></div>
+        </figure>
+      </div>
+      <div class="stats" id="b-stats"></div>
+    </div>
+  </section>
+
+  <!-- ===================== WIDGET C: TABLE ===================== -->
+  <section id="results" class="band">
+    <div class="wrap">
+      <h2 class="sec-title">The regression results hold with a different panel method</h2>
+      <p class="sec-lead">Every group rates ten times, so the authors use a panel regression with random effects. Our extension re-estimates it with fixed effects,
+        which compare each group only with itself and so remove stable traits such as a lenient group.</p>
+
+      <div class="widget">
+        <div class="controls">
+          <p class="ctl-label">Model</p>
+          <div class="tabs" role="tablist" data-seg="cModel">
+            <button role="tab" data-v="re" class="on">Random effects</button>
+            <button role="tab" data-v="fe">Fixed effects</button>
+          </div>
+          <p class="ctl-label">Rounds</p>
+          <div class="tabs" role="tablist" data-seg="cSample">
+            <button role="tab" data-v="all" class="on">All</button>
+            <button role="tab" data-v="early">1–5</button>
+            <button role="tab" data-v="late">6–10</button>
+          </div>
+          <label class="check"><input type="checkbox" id="c-bench" checked> Show rational benchmark</label>
+          <p class="ctl-label">Sampling variation</p>
+          <div class="btn-row">
+            <button class="btn" id="c-boot1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Resample</button>
+            <button class="btn ghost" id="c-boot100">+100</button>
+          </div>
+          <p class="status" id="c-status"></p>
+          <button class="link-btn" id="c-clear">Clear resamples</button>
+          <p class="read" id="c-read"></p>
+        </div>
+        <figure class="fig">
+          <figcaption><strong>How strongly ratings follow the signal</strong><span>Signal slope per rating system with 95% confidence interval (columns 1–3).</span></figcaption>
+          <div class="chart" id="c-chart"></div>
+          <div class="legend" id="c-legend"></div>
+        </figure>
+      </div>
+      <div class="stats" id="c-stats"></div>
+
+      <div class="table-block">
+        <h3 id="c-table-title">Signals and supervisor ratings</h3>
+        <p class="muted">Dependent variable: rating. Standard errors clustered by group in brackets.</p>
+        <div class="table-wrap"><table class="reg" id="c-table"></table></div>
+        <p class="table-note" id="c-note"></p>
+      </div>
+      <details class="maths">
+        <summary>Show the maths</summary>
+        <div class="maths-grid">
+          <div><h4>Model per rating system</h4><p>\[ \text{rating}_{it}=\alpha+\beta\,\text{signal}_{it}+u_i+\varepsilon_{it} \]</p><p>\(i\) is a supervisor group, \(t\) a round, \(u_i\) a group effect.</p></div>
+          <div><h4>Random effects</h4><p>\[ \operatorname{Cov}(\text{signal}_{it},u_i)=0 \]</p><p>Uses differences between and within groups. Efficient, but needs this assumption.</p></div>
+          <div><h4>Fixed effects</h4><p>\[ \text{rating}_{it}-\overline{\text{rating}}_i=\beta(\text{signal}_{it}-\overline{\text{signal}}_i)+\ddot\varepsilon_{it} \]</p><p>Demeaning removes \(u_i\). The Hausman test checks whether both give the same \(\beta\).</p></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===================== WIDGET D: EFFECTS ===================== -->
+  <section id="effects" class="band tint">
+    <div class="wrap">
+      <h2 class="sec-title">Ratings get more accurate, and employees respond</h2>
+      <p class="sec-lead">Two descriptive views of the data: how far ratings were from the truth, and how much employees produced.
+        Means across groups with 95% confidence intervals. These are averages, not causal estimates.</p>
+
+      <div class="widget">
+        <div class="controls">
+          <div class="tabs" role="tablist" data-seg="dView">
+            <button role="tab" data-v="err" class="on">Rating error</button>
+            <button role="tab" data-v="perf">Employee output</button>
+          </div>
+          <p class="ctl-label">Rating systems</p>
+          <div id="d-checks">
+            <label class="check"><input type="checkbox" data-t="1" checked><span class="swatch" style="background:var(--s1)"></span>1Su1Si</label>
+            <label class="check"><input type="checkbox" data-t="2" checked><span class="swatch" style="background:var(--s2)"></span>1Su3Si</label>
+            <label class="check"><input type="checkbox" data-t="3" checked><span class="swatch" style="background:var(--s3)"></span>3Su3Si</label>
+          </div>
+          <label class="check"><input type="checkbox" id="d-ci" checked> Confidence intervals</label>
+          <div class="btn-row">
+            <button class="btn" id="d-boot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Resample groups</button>
+            <button class="btn ghost" id="d-orig">Original</button>
+          </div>
+          <p class="status" id="d-status"></p>
+        </div>
+        <figure class="fig">
+          <figcaption><strong id="d-title"></strong><span id="d-sub"></span></figcaption>
+          <div class="chart" id="d-chart"></div>
+          <div class="legend" id="d-legend"></div>
+        </figure>
+      </div>
+      <div class="stats" id="d-stats"></div>
+    </div>
+  </section>
+
+  <!-- ===================== TRUST ===================== -->
+  <section id="trust" class="band">
+    <div class="wrap">
+      <h2 class="sec-title">How much can we trust this?</h2>
+      <div class="trust-list">
+        <div class="trust ok"><h4>Random assignment</h4><p>Groups were randomly assigned to the three systems, and the computer drew the noise at random. This rules out most classic sources of bias.</p></div>
+        <div class="trust ok"><h4>Same numbers as the paper</h4><p>Our replication of the main table matches the published coefficients to three decimal places.</p></div>
+        <div class="trust ok"><h4>Robust to the panel method</h4><p>Fixed effects give almost the same slopes (e.g. 0.469 → 0.455). Over all rounds, the Hausman test never rejects random effects (p between 0.28 and 0.61).</p></div>
+        <div class="trust ok"><h4>No sign of feedback effects</h4><p>Last round’s rating does not predict this round’s output (p = 0.95), so ratings do not seem to drive the signals.</p></div>
+        <div class="trust warn"><h4>Few groups</h4><p>Only 22 to 27 groups per system. The main slopes are precise, but the difference between three bosses and one boss with three hints is uncertain.</p></div>
+        <div class="trust warn"><h4>A lab is not an office</h4><p>Participants doing a short lab task are not real employees. A field experiment in a firm would be the ideal next step.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EXAM QUESTIONS ===================== -->
+  <section id="questions" class="band tint">
+    <div class="wrap narrow">
+      <h2 class="sec-title">Test yourself: three exam-style questions</h2>
+      <p class="sec-lead">They get harder from question to question. Click an answer to get instant feedback, then open the full model answer.</p>
+      <div class="quiz-bar"><span id="quiz-score"></span><button class="link-btn" id="quiz-reset">Start again</button></div>
+
+      <article class="q">
+        <p class="q-meta">Question 1 · Interpretation · warm-up</p>
+        <h3>Reading the coefficients</h3>
+        <p>In column (1) of the table, the coefficient on the signal is 0.469 (random effects, all rounds).</p>
+        <div class="item" data-correct="b" data-explain="The model is linear in levels: the coefficient is the change in the rating (in points) per one-point change in the signal, holding the group effect fixed. It is not a share of correct ratings, not an R², and not an elasticity.">
+          <p class="item-q"><b>a)</b> What does the coefficient 0.469 mean?</p>
+          <div class="opts">
+            <button data-k="a">47% of the ratings are correct.</button>
+            <button data-k="b">A signal that is one point higher goes with a rating that is about 0.47 points higher, on average.</button>
+            <button data-k="c">The signal explains 46.9% of the variation in ratings.</button>
+            <button data-k="d">A 1% higher signal raises the rating by 0.469%.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="f" data-explain="A single signal is noisy, so a rational supervisor shrinks it toward the average output. With the noise in this experiment the rational slope is about 0.53, and the estimate is only slightly below that. A slope of 1 would copy all the noise into the rating.">
+          <p class="item-q"><b>b)</b> True or false: because 0.469 is far below 1, supervisors ignore about half of the useful information.</p>
+          <div class="opts tf"><button data-k="t">True</button><button data-k="f">False</button></div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="c" data-explain="Baseline slope (1Su1Si) plus the interaction: 0.471 + 0.241 = 0.712, very close to the separate estimate of 0.708 in column (2). The interaction is the extra reaction to the signal in 1Su3Si compared with 1Su1Si.">
+          <p class="item-q"><b>c)</b> In column (4), signal = 0.471 and signal × 1Su3Si = 0.241. What is the implied signal slope in 1Su3Si?</p>
+          <div class="opts opts-row">
+            <button data-k="a">0.241</button><button data-k="b">0.471</button><button data-k="c">0.712</button><button data-k="d">0.230</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <details>
+          <summary>Show full model answer</summary>
+          <div class="answer">
+            <p><strong>a)</strong> Holding the group effect fixed, a signal that is one point higher is associated with a rating that is on average about 0.47 points higher in the one-boss-one-hint system.</p>
+            <p><strong>b)</strong> False. A rational supervisor should not follow a noisy signal one-to-one but shrink it toward the average output. The rational slope is \(w_1 = \sigma_q^2/(\sigma_q^2+9) \approx 0.53\), so 0.47 is only slightly below the benchmark.</p>
+            <p><strong>c)</strong> \(0.471 + 0.241 = 0.712\). Because the average of three signals is more precise, the rational slope rises to about 0.77, so a positive interaction is what theory predicts.</p>
+          </div>
+        </details>
+      </article>
+
+      <article class="q">
+        <p class="q-meta">Question 2 · Panel data · intermediate</p>
+        <h3>Random effects or fixed effects?</h3>
+        <p>The authors use random effects (RE). In our extension we also estimate fixed effects (FE) and run a Hausman test.</p>
+        <div class="item" data-correct="a" data-explain="RE treats the group effect as part of the error term, so it must be uncorrelated with the regressors. FE removes the group effect by demeaning and allows any correlation. Example: a group that rates leniently in every round.">
+          <p class="item-q"><b>a)</b> Which assumption does RE need that FE does not?</p>
+          <div class="opts">
+            <button data-k="a">The group effect is uncorrelated with the signal.</button>
+            <button data-k="b">The errors are homoskedastic.</button>
+            <button data-k="c">Every group is observed in all ten rounds.</button>
+            <button data-k="d">The signal is normally distributed.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="f" data-explain="Not rejecting is not proof. It only means that the RE and FE slopes are not significantly different. With 73 groups the test has limited power.">
+          <p class="item-q"><b>b)</b> True or false: the Hausman p-value of 0.276 in column (4) proves that the RE assumption holds.</p>
+          <div class="opts tf"><button data-k="t">True</button><button data-k="f">False</button></div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="a" data-explain="Each group stays in one treatment for all ten rounds. The within transformation subtracts the group mean and so wipes out everything that does not change over time. Only the interactions with the time-varying signal remain identified.">
+          <p class="item-q"><b>c)</b> Why can FE not estimate the coefficients on the treatment dummies 1Su3Si and 3Su3Si?</p>
+          <div class="opts">
+            <button data-k="a">They are constant within each group, so demeaning removes them together with the group effect.</button>
+            <button data-k="b">They are perfectly correlated with the signal.</button>
+            <button data-k="c">There are too few observations per treatment.</button>
+            <button data-k="d">FE only works with continuous regressors.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <details>
+          <summary>Show full model answer</summary>
+          <div class="answer">
+            <p><strong>a)</strong> RE assumes \(\operatorname{Cov}(\text{signal}_{it},u_i)=0\). This is more plausible here than in field data because the computer draws the noise at random and groups are randomly assigned; leniency could only be linked to the signal through the employee’s effort.</p>
+            <p><strong>b)</strong> False. We cannot reject that RE and FE give the same slopes, so RE is preferred because it is more efficient, but the assumption is not proven.</p>
+            <p><strong>c)</strong> The dummies are time-invariant within a group and are absorbed by the fixed effects together with \(u_i\).</p>
+          </div>
+        </details>
+      </article>
+
+      <article class="q">
+        <p class="q-meta">Question 3 · Threats to identification · advanced</p>
+        <h3>When the rating sets the pay</h3>
+        <p>Choose rounds 6–10 in the table above. Now the Hausman test rejects random effects for 3Su3Si (p = 0.007) and for column (4) (p = 0.043).</p>
+        <div class="item" data-correct="a" data-explain="Omitted variable bias: E(b) = β + γ·δ. Leniency raises ratings (γ > 0). If employees work harder for lenient groups, signals are higher where leniency is high (δ > 0). So γ·δ > 0 and the RE slope is biased upwards; FE removes this bias.">
+          <p class="item-q"><b>a)</b> Suppose employees work harder for a supervisor group that is known to rate generously. What is the sign of the bias in the RE slope?</p>
+          <div class="opts">
+            <button data-k="a">Positive: RE overstates how strongly ratings follow the signal.</button>
+            <button data-k="b">Negative: RE understates it.</button>
+            <button data-k="c">Zero, because the noise in the signal is random.</button>
+            <button data-k="d">It cannot be signed.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="t" data-explain="An RE slope above the FE slope is what a positive bias in RE would produce. The numbers are consistent with the story, but they do not prove it.">
+          <p class="item-q"><b>b)</b> True or false: the estimates for 3Su3Si in rounds 6–10 (RE 0.680, FE 0.568) fit this story.</p>
+          <div class="opts tf"><button data-k="t">True</button><button data-k="f">False</button></div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <div class="item" data-correct="d" data-explain="The noise distribution is the same in every round. The other three are real reasons: only in rounds 6–10 do employees have an incentive to react to the rating; with three samples and four columns we run many tests; and 27 clusters are few for a cluster-robust test.">
+          <p class="item-q"><b>c)</b> Which of these is <em>not</em> a plausible reason why the Hausman test rejects only in rounds 6–10?</p>
+          <div class="opts">
+            <button data-k="a">Only then does the rating set pay, so employees have a reason to react to their group’s rating style.</button>
+            <button data-k="b">Each subsample has half the data and we run many tests, so a few rejections can happen by chance.</button>
+            <button data-k="c">With only 27 groups, the cluster-robust test is not very reliable.</button>
+            <button data-k="d">The computer draws larger noise in rounds 6–10.</button>
+          </div>
+          <p class="fb" aria-live="polite"></p>
+        </div>
+        <details>
+          <summary>Show full model answer</summary>
+          <div class="answer">
+            <p><strong>a)</strong> Treat leniency \(u_i\) as the omitted variable: \(E(\hat\beta)=\beta+\gamma\,\hat\delta\) with \(\gamma>0\) and, under the story, \(\hat\delta>0\). The bias is positive; FE removes it because leniency is constant within a group.</p>
+            <p><strong>b)</strong> True: for 3Su3Si the RE slope (0.680) is clearly above the FE slope (0.568).</p>
+            <p><strong>c)</strong> The noise is drawn the same way in all rounds. To test the paper’s main claim more convincingly, use the Wald test of equal interactions (over all rounds p = 0.457) and a wild cluster bootstrap for the p-values, because there are few groups.</p>
+          </div>
+        </details>
+      </article>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== FOOTER / SOURCES ===================== -->
+<footer class="foot" id="sources">
+  <div class="wrap foot-grid">
+    <div>
+      <p class="foot-brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e6f5c8"/><path d="M3 25C9 25 10.5 15 16 15S23 25 29 25Z" fill="#00463c" fill-opacity=".28"/><path d="M9 25C12.6 25 13.2 8 16 8S19.4 25 23 25Z" fill="#00463c"/></svg>Signal &amp; Noise</p>
+      <p>A student project for the course Empirical Methods (Prof. Gregory S. Crawford), University of Zurich, Fall 2026.
+        All numbers are computed from the original data by <code>PS4/code/build_website_data.R</code>.</p>
+    </div>
+    <div>
+      <p class="foot-h">Sources and code</p>
+      <ul>
+        <li>Ockenfels, A., Sliwka, D., &amp; Werner, P. (2025). Multirater performance evaluations and incentives. <em>Journal of Labor Economics</em>, 43(4), 985–1004. <a href="https://doi.org/10.1086/730321">doi.org/10.1086/730321</a></li>
+        <li>Original data: <a href="https://www.journals.uchicago.edu/doi/10.1086/730321#supplementary-materials">JOLE supplementary materials</a></li>
+        <li>Replication package and website code: <a href="https://github.com/signal-and-noise-uzh/Empirical_Methods_HS26">github.com/signal-and-noise-uzh/Empirical_Methods_HS26</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+<div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+<script src="data.js?v=6"></script>
+<script src="app.js?v=6"></script>
+</body>
+</html>
